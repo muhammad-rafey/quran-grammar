@@ -10,6 +10,7 @@ import {
   type PartOfSpeechFilter,
   type PracticeQuestionFilter,
 } from '@quran-grammar/core';
+import type { ReviewStore } from './reviews';
 
 export type ContentSource = 'postgres' | 'bundled';
 
@@ -20,6 +21,8 @@ export interface AppOptions {
   source?: ContentSource;
   allowedOrigins?: string[];
   webDist?: string;
+  /** Temporary scholar review marks; the web app hides the feature without it. */
+  reviews?: ReviewStore;
 }
 
 const defaultOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173'];
@@ -39,7 +42,7 @@ const gzipAsync = promisify(gzip);
 const compressFromBytes = 16 * 1024;
 
 export function createApp(options: AppOptions) {
-  const { repository } = options;
+  const { repository, reviews } = options;
   const source: ContentSource = options.source ?? 'bundled';
   const app = express();
   const origins = new Set(options.allowedOrigins ?? defaultOrigins);
@@ -81,7 +84,7 @@ export function createApp(options: AppOptions) {
     '/api',
     cors({
       origin: (origin, callback) => callback(null, !origin || origins.has(origin)),
-      methods: ['GET', 'HEAD', 'OPTIONS'],
+      methods: ['GET', 'HEAD', 'POST', 'OPTIONS'],
       allowedHeaders: ['Content-Type'],
       maxAge: 86400,
     }),
@@ -237,6 +240,42 @@ export function createApp(options: AppOptions) {
     res.set('Cache-Control', cacheable).json({ questions });
   });
 
+  // TEMPORARY scholar review of the grammar lessons (reviews.ts): the API's only write.
+  const reviewList = () => ({ enabled: !!reviews, reviews: reviews?.list() ?? [] });
+  app.get('/api/v1/reviews', (_req, res) => {
+    res.set('Cache-Control', 'no-store').json(reviewList());
+  });
+  if (reviews) {
+    app.post('/api/v1/reviews', express.json({ limit: '2kb' }), async (req, res) => {
+      const { topicId: id, reviewer, reviewed } = (req.body ?? {}) as Record<string, unknown>;
+      const name = typeof reviewer === 'string' ? reviewer.trim().replace(/\s+/g, ' ') : '';
+      if (
+        typeof id !== 'string' ||
+        !topicId.test(id) ||
+        typeof reviewed !== 'boolean' ||
+        !name ||
+        name.length > 80 ||
+        /\p{Cc}/u.test(name)
+      ) {
+        res
+          .status(400)
+          .json(
+            failure(
+              'INVALID_REVIEW',
+              'Send JSON with topicId, reviewed (true or false) and a reviewer name of at most 80 characters.',
+            ),
+          );
+        return;
+      }
+      if (!(await repository.listTopics()).some((entry) => entry.id === id)) {
+        res.status(404).json(failure('TOPIC_NOT_FOUND', 'This grammar topic is not available.'));
+        return;
+      }
+      await reviews.set(id, name, reviewed);
+      res.set('Cache-Control', 'no-store').json(reviewList());
+    });
+  }
+
   // This precedes the SPA fallback so an unknown API route can never return HTML.
   app.use('/api', (_req, res) =>
     res.status(404).json(failure('NOT_FOUND', 'API route not found.')),
@@ -264,6 +303,12 @@ export function createApp(options: AppOptions) {
     if (res.headersSent) return next(error);
     if (error instanceof URIError) {
       res.status(400).json(failure('INVALID_URL', 'The request URL is malformed.'));
+      return;
+    }
+    // Unreadable or oversized request bodies (express.json).
+    const status = (error as { status?: unknown } | null)?.status;
+    if (typeof status === 'number' && status >= 400 && status < 500) {
+      res.status(status).json(failure('INVALID_BODY', 'The request body could not be read.'));
       return;
     }
     console.error(

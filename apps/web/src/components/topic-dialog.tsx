@@ -14,6 +14,7 @@ import {
 } from '@quran-grammar/core';
 import { useTopic } from '../use-api';
 import { LoadState } from './practice';
+import { TopicReviewControl, type TopicReviews } from './topic-review';
 
 /**
  * Ayah Arabic with the example word highlighted, in the selected Quran font's orthography (see
@@ -59,6 +60,7 @@ export function TopicDialog({
   onClose,
   onWord,
   onPractice,
+  reviews,
   translationId,
   quranFont,
 }: {
@@ -72,6 +74,7 @@ export function TopicDialog({
   onClose: () => void;
   onWord: (wordId: string) => void;
   onPractice: (topicId: string) => void;
+  reviews: TopicReviews;
 }) {
   const ui = getUiStrings(language);
   const direction = language === 'ur' ? 'rtl' : 'ltr';
@@ -276,6 +279,7 @@ export function TopicDialog({
         </div>
         {topic && (
           <footer className="topic-footer ui" lang={language} dir={direction}>
+            <TopicReviewControl topicId={topic.id} language={language} reviews={reviews} />
             <button
               type="button"
               className="primary-button"
