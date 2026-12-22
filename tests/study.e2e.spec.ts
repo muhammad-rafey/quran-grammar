@@ -522,10 +522,10 @@ test('practice grammar replaces the per-ayah grammar cards, with no references i
     page.locator('.page-footer, .reading-caption, .surah-stats, .breadcrumb'),
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  // About credits exactly the two sources: the required Corpus link and Quran.com.
+  // About credits exactly the two sources, then links the privacy policy and support pages.
   expect(
     await page.locator('.settings-view a').evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
-  ).toEqual(['https://corpus.quran.com', 'https://quran.com']);
+  ).toEqual(['https://corpus.quran.com', 'https://quran.com', '/privacy', '/support']);
   await openPracticeGrammar(page);
   await expect(page.getByText('مختصر تفسیری نوٹ')).toHaveCount(0);
   await expect(page.getByText('نحوی ترکیب')).toHaveCount(0);
