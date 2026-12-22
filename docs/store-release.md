@@ -4,16 +4,19 @@ Checked against both stores' published rules on 2026-12-23. Rules change: rechec
 
 ## Do not submit until these are settled
 
-1. **Al Qalam Quran Majeed font.** The app bundles it, and its [license file](../apps/mobile/assets/fonts/LICENSE-AlQalamQuranMajeed.txt) says no permission is recorded. Record written permission there, or leave the font out of store builds.
-2. **Public addresses.** Deploy this version of the website to a stable HTTPS domain so that `/privacy` and `/support` open for everyone.
-3. **Contact.** `supportUrl` in `packages/core/src/legal.ts` points at this repository's public issues page. Replace it with an email or contact page if the repository becomes private.
-4. **Real devices.** Test a release build on at least one iPhone, one iPad and one Android phone.
+1. **Public addresses.** Deploy this version of the website to a stable HTTPS domain so that `/privacy` and `/support` open for everyone.
+2. **Contact.** `supportUrl` in `packages/core/src/legal.ts` points at this repository's public issues page. Replace it with an email or contact page if the repository becomes private.
+3. **Real devices.** Test a release build on at least one iPhone, one iPad and one Android phone.
 
 ## Quran.com content
 
 Owner decision, 2026-12-23: keep the bundled Quran.com text and translations as they are. The owner states that the translations' publishers allow free use. No written permission is on file. Syncing with Quran.com may be added later.
 
 The [Quran Foundation developer terms](https://api-docs.quran.foundation/legal/developer-terms/) are separate from the publishers' permission: they limit stored content to one week unless it is kept current through Content Sync. Apple can ask for proof of permission ([5.2.2](https://developer.apple.com/app-store/review/guidelines/)), so keep links or messages that show it.
+
+## Fonts
+
+Al Qalam Quran Majeed and Jameel Noori Nastaleeq: the owner stated on 2026-12-23 that permission for both was received by email. Keep those emails, because either store can ask for them. The emails are not in this repository.
 
 ## Build and submit
 
