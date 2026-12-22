@@ -3041,7 +3041,7 @@ span.plain-ayah {
 .legal-page a {
   display: inline-block;
   padding-block: 10px;
-  color: var(--accent);
+  color: var(--green);
   text-decoration: underline;
 }
 .legal-page h1 {
