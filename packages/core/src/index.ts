@@ -111,3 +111,5 @@ export {
   exampleQuranText,
   splitAyahAtWord,
 } from './fonts';
+export type { LegalPage, LegalPageId, LegalSection } from './legal';
+export { getLegalPage, supportUrl } from './legal';

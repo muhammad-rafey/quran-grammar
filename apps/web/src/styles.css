@@ -3012,9 +3012,166 @@ span.plain-ayah {
   font-size: 14px;
 }
 
+/* TEMPORARY scholar review of grammar lessons (components/topic-review.tsx). */
+.topic-meta > .reviewed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.reviewed-badge svg {
+  flex-shrink: 0;
+}
+.topic-list-heading .review-progress {
+  margin-inline-start: 10px;
+}
+.review-control {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  min-width: 0;
+  font-size: 14px;
+}
+.review-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.review-check input {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent-fill);
+}
+.review-name-button {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: underline;
+}
+.review-error {
+  flex-basis: 100%;
+  color: var(--danger);
+  font-size: 13px;
+}
+.reviewer-dialog {
+  width: min(420px, calc(100% - 32px));
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--paper);
+  color: var(--text);
+  box-shadow: 0 12px 60px var(--shadow);
+}
+.reviewer-dialog::backdrop {
+  background: var(--backdrop);
+}
+.reviewer-dialog h2 {
+  font-size: 19px;
+  font-weight: 650;
+  color: var(--green);
+}
+.reviewer-dialog p {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.reviewer-dialog input {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 16px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 13px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 16px;
+}
+.reviewer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+.reviewer-actions button {
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .topic-footer {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+
 /* Short landscape phones: a sticky toolbar would cover too much of the Quranic text. */
 @media (max-height: 520px) {
   .study-sticky {
     position: static;
   }
+}
+
+/* Public privacy policy and support pages (/privacy, /support). */
+.legal-page {
+  max-width: 680px;
+  margin-inline: auto;
+  padding: 28px 20px 60px;
+}
+.legal-page nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 28px;
+}
+.legal-page nav button {
+  min-height: 44px;
+  padding-inline: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.legal-page a {
+  display: inline-block;
+  padding-block: 10px;
+  color: var(--green);
+  text-decoration: underline;
+}
+.legal-page h1 {
+  font-size: 28px;
+  font-weight: 650;
+}
+.legal-page h2 {
+  margin-top: 26px;
+  font-size: 18px;
+  font-weight: 650;
+}
+.legal-page p {
+  margin-top: 8px;
+  line-height: 1.7;
+}
+.legal-page[lang='ur'] p {
+  line-height: 2.1;
+}
+.legal-page .legal-updated {
+  color: var(--muted);
+  font-size: 14px;
+}
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.about-links a {
+  padding-block: 10px;
 }

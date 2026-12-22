@@ -1,6 +1,6 @@
 # Node API
 
-The single read-only backend serves study content, grammar topics and practice questions to the React web app. It has no accounts or API keys. Its content comes from a `ContentRepository`:
+The backend serves study content, grammar topics and practice questions to the React web app. It has no accounts or API keys. Its content comes from a `ContentRepository`:
 
 - `DATABASE_URL` set: the home-server Supabase Postgres copy (schema `quran_grammar`, schema version 3) through a read-only role, a pool of at most 4 connections, read-only sessions and a 5 s statement timeout. Results are cached in memory, since the content only changes with a sync and redeploy.
 - otherwise, or when Postgres is unreachable or not a schema-v3 copy at startup: the bundled lessons from `@quran-grammar/core/content`. These hold the same content. They are the JSON files `packages/core/data/lessons/surah-1.json` … `surah-114.json`, read from disk; `npm run build` copies them to `dist/data/lessons` next to `dist/server.js`, and `QG_LESSONS_DIR` overrides the location.
@@ -24,9 +24,10 @@ Environment variables:
 | `ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated browser origins; no wildcards or paths                          |
 | `WEB_DIST`        | unset                                         | Absolute or process-relative web build folder containing `index.html`; optional |
 | `DATABASE_URL`    | unset                                         | Postgres content source, e.g. `postgresql://quran_grammar_reader:<pw>@supabase-db:5432/postgres` |
+| `REVIEWS_FILE`    | unset                                         | File for the temporary lesson reviews; the review is off without it (`npm run dev` sets it) |
 | `QG_LESSONS_DIR`  | unset                                         | Directory holding `surah-N.json` lessons; defaults to `dist/data/lessons` or `packages/core/data/lessons` |
 
-Native requests without an Origin header are accepted. CORS is a browser policy, not authentication; this is a public read-only API. Set the deployed web origin explicitly if using different web and API origins.
+Native requests without an Origin header are accepted. CORS is a browser policy, not authentication; this is a public API; its only write is the temporary lesson review below. Set the deployed web origin explicitly if using different web and API origins.
 
 | GET endpoint                        | Response                                                      |
 | ----------------------------------- | ------------------------------------------------------------- |
@@ -39,6 +40,10 @@ Native requests without an Origin header are accepted. CORS is a browser policy,
 | `/api/v1/topics/haal`               | `GrammarTopicDetail`; id must match `^[a-z0-9-]{1,64}$`       |
 | `/api/v1/practice?topic=haal`       | `{ questions: PracticeQuestion[] }` for one topic             |
 | `/api/v1/practice?set=fatihah`      | `{ questions }` for the three Al-Fatihah questions            |
+
+| `/api/v1/reviews`                   | `{ enabled, reviews: [{ topicId, reviewer, reviewedAt }] }`   |
+
+**Temporary lesson review.** While scholars review the grammar topics, `POST /api/v1/reviews` with JSON `{ topicId, reviewer, reviewed }` marks or unmarks one and returns the same list as the GET. Every change is appended to `REVIEWS_FILE` (JSON Lines) with its name and time, so mistaken changes can be traced; at most 20,000 changes are accepted. There is no sign-in: anyone who can open the web app can mark a lesson, and the names are public. Only one API process may use the file. To remove the feature, delete `src/reviews.ts`, the routes in `src/app.ts`, `REVIEWS_FILE` and its volume in `compose.yaml`, and `apps/web/src/components/topic-review.tsx` with its uses.
 
 Topic and practice routes return 400 (`INVALID_TOPIC`, `INVALID_PRACTICE`) for malformed or ambiguous queries (practice needs exactly one of `topic` or `set=fatihah`) and 404 `TOPIC_NOT_FOUND` for unknown topics.
 

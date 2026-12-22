@@ -28,6 +28,8 @@ RUN npm ci --omit=dev --workspace @quran-grammar/api --include-workspace-root=fa
 COPY --from=build /app/apps/api/dist apps/api/dist
 COPY --from=build /app/apps/web/dist apps/web/dist
 COPY THIRD_PARTY_NOTICES.md ./
+# Owner of a new `reviews` volume (compose.yaml): the non-root user below.
+RUN mkdir /data && chown node:node /data
 USER node
 EXPOSE 8080
 CMD ["node", "apps/api/dist/server.js"]
