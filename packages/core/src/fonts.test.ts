@@ -23,7 +23,7 @@ const roles: FontRole[] = ['quran', 'urdu'];
 /** License text shipped next to each font file (folder-relative names). */
 const licenseFiles: Readonly<Record<string, string>> = {
   'amiri-quran.ttf': 'OFL-Amiri.txt',
-  'al-qalam-quran-majeed.ttf': 'LICENSE-AlQalamQuranMajeed.txt',
+  'al-qalam-quran-majeed-web.ttf': 'LICENSE-AlQalamQuranMajeed.txt',
   'scheherazade-new.ttf': 'OFL-ScheherazadeNew.txt',
   'naskh.ttf': 'OFL-Naskh.txt',
   'nastaliq.ttf': 'OFL-Nastaliq.txt',

@@ -98,12 +98,13 @@ export const readingFonts: readonly ReadingFont[] = [
     license: 'OFL-1.1',
   },
   {
+    // The id predates the switch from the standard to the Web version, so saved choices still apply.
     id: 'al-qalam-quran-majeed',
     role: 'quran',
-    family: 'AlQalamQuranMajeed',
-    file: 'al-qalam-quran-majeed.ttf',
-    label: 'Al Qalam Quran Majeed',
-    labelUrdu: 'القلم قرآن مجید',
+    family: 'AlQalamQuranMajeedWeb',
+    file: 'al-qalam-quran-majeed-web.ttf',
+    label: 'Al Qalam Quran Majeed Web',
+    labelUrdu: 'القلم قرآن مجید ویب',
     kind: 'indopak',
     // An IndoPak Quran face. It draws Uthmani text as given, so alif wasla (U+0671) keeps its
     // wasla mark (unwritten in IndoPak); Quran.com's IndoPak text (alif U+0627 + fatha …) reads as
@@ -117,6 +118,8 @@ export const readingFonts: readonly ReadingFont[] = [
     // 7295 distinct words) stacks higher: «تَمَنّٰٓى» 1.503em, «حَتّٰٓى» 1.493em (99.9% within
     // 1.382em); 0.62em below. Every word and the "۝ + Urdu digits" ayah-end marker shape without
     // .notdef (the marker's digits are placed inside the circle by the font).
+    // The Web version matches the standard one it replaced: same line metrics, space and tallest
+    // and deepest ink. It lacks only U+06E5, which the IndoPak text never uses.
     metrics: { ascent: 1.238, descent: 0.5, inkTop: 1.51, inkBottom: 0.66 },
     license: 'permission',
   },
