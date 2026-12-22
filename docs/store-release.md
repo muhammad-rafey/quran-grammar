@@ -5,9 +5,10 @@ Checked against both stores' published rules on 2026-12-23. Rules change: rechec
 ## Do not submit until these are settled
 
 1. **Quran.com content.** The app bundles Quran.com's Arabic text, Urdu word meanings and six Urdu translations. The [Quran Foundation developer terms](https://api-docs.quran.foundation/legal/developer-terms/) limit stored content to one week unless it is kept up to date through Content Sync, and treat a public repository or data file as redistribution. Translation rights belong to each publisher. Apple ([5.2.2](https://developer.apple.com/app-store/review/guidelines/)) and Google ([intellectual property](https://support.google.com/googleplay/android-developer/answer/9888072)) both require permission, and Apple can ask for proof.
-2. **Public addresses.** Deploy this version of the website to a stable HTTPS domain so that `/privacy` and `/support` open for everyone.
-3. **Contact.** `supportUrl` in `packages/core/src/legal.ts` points at this repository's public issues page. Replace it with an email or contact page if the repository becomes private.
-4. **Real devices.** Test a release build on at least one iPhone, one iPad and one Android phone.
+2. **Al Qalam Quran Majeed font.** The app bundles it, and its [license file](../apps/mobile/assets/fonts/LICENSE-AlQalamQuranMajeed.txt) says no permission is recorded. Record written permission there, or leave the font out of store builds.
+3. **Public addresses.** Deploy this version of the website to a stable HTTPS domain so that `/privacy` and `/support` open for everyone.
+4. **Contact.** `supportUrl` in `packages/core/src/legal.ts` points at this repository's public issues page. Replace it with an email or contact page if the repository becomes private.
+5. **Real devices.** Test a release build on at least one iPhone, one iPad and one Android phone.
 
 ## Build and submit
 

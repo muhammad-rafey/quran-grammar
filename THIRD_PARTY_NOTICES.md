@@ -49,7 +49,7 @@ No general redistribution license for those hosted editions is asserted. No thir
 
 `apps/mobile/LICENSE` records the Expo template's MIT license. It does not assign a general license to this project's original application code or study content.
 
-The bundled reading fonts are distributed under the SIL Open Font License 1.1, except Al Qalam Quran Majeed (below). Each openly licensed font file is in both `apps/web/public/fonts/` and `apps/mobile/assets/fonts/` (identical bytes) next to its copyright and license file, and is listed in the shared registry `packages/core/src/fonts.ts`:
+The bundled reading fonts are distributed under the SIL Open Font License 1.1, except Al Qalam Quran Majeed (below). Each font file is in both `apps/web/public/fonts/` and `apps/mobile/assets/fonts/` (identical bytes) next to its copyright and license file, and is listed in the shared registry `packages/core/src/fonts.ts`:
 
 | File | Font | Copyright / source | License file |
 | --- | --- | --- | --- |
@@ -62,7 +62,7 @@ The bundled reading fonts are distributed under the SIL Open Font License 1.1, e
 
 The SIL fonts are unmodified and only renamed on disk.
 
-Al Qalam Quran Majeed is served by the website only. It was removed from the phone app on 2026-12-23, before the first store release, because no permission is recorded. It carries no license text of its own, and part of its glyph outlines are identical to PDMS Saleem Quran Font, whose end-user license forbids distribution without a distribution license from Pakistan Data Management Services. It may be published in builds only with the rights holders' written permission, recorded in `LICENSE-AlQalamQuranMajeed.txt`. DigitalKhatt IndoPak was removed from the app in November 2026.
+Al Qalam Quran Majeed carries no license text of its own, and part of its glyph outlines are identical to PDMS Saleem Quran Font, whose end-user license forbids distribution without a distribution license from Pakistan Data Management Services. It may be published in builds only with the rights holders' written permission, recorded in `LICENSE-AlQalamQuranMajeed.txt`. DigitalKhatt IndoPak was removed from the app in November 2026.
 
 Fonts whose terms do not clearly permit redistribution in an app are not bundled. This includes the AlQuran IndoPak font by QuranWBW, the King Fahd Complex (KFGQPC) fonts and PDMS Saleem QuranFont.
 

@@ -33,12 +33,6 @@ export function selectableFonts(role: FontRole): readonly ReadingFont[] {
   return fonts;
 }
 
-/** A stored font id, or the role default when that font is unknown or not bundled in the app. */
-export function resolveBundledFont(role: FontRole, id: string | null | undefined): ReadingFont {
-  const font = resolveFont(role, id);
-  return hasFontAsset(font) ? font : resolveFont(role, null);
-}
-
 /** The role defaults, for useFonts at startup. */
 export const startupFonts: Record<string, number> = Object.fromEntries(
   (Object.keys(defaultFontIds) as FontRole[]).flatMap((role) => {
