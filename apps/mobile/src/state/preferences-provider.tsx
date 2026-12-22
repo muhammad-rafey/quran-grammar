@@ -41,7 +41,7 @@ import {
 import { urduTextStyle } from '@/theme/tokens';
 import { ThemeContext, paletteFor, type Theme } from '@/theme/theme';
 import { physicalRowDirection } from '@/theme/physical-row';
-import { isFontReady, loadReadingFont } from '@/theme/font-loading';
+import { isFontReady, loadReadingFont, resolveBundledFont } from '@/theme/font-loading';
 
 const languageKey = 'quran-grammar:interface-language';
 const readingLayoutKey = 'quran-grammar:reading-layout';
@@ -198,8 +198,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         const sizes = parseTextSizes(saved.get(textSizeKey));
         textSizesRef.current = sizes;
         updateTextSizes(sizes);
-        const quran = resolveFont('quran', saved.get(fontKeys.quran));
-        const urdu = resolveFont('urdu', saved.get(fontKeys.urdu));
+        const quran = resolveBundledFont('quran', saved.get(fontKeys.quran));
+        const urdu = resolveBundledFont('urdu', saved.get(fontKeys.urdu));
         updateFontIds({ quran: quran.id, urdu: urdu.id });
         // A saved non-default font is loaded before the first screen (briefly), so the reader
         // does not see the text reflow from the default font; a slow or failed load falls back.

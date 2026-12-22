@@ -30,8 +30,19 @@ const licenseFiles: Readonly<Record<string, string>> = {
   'lateef.ttf': 'OFL-Lateef.txt',
 };
 
-test('every registry font file is bundled identically for web and mobile', () => {
-  for (const file of new Set(readingFonts.map((font) => font.file))) {
+/** Fonts under an open license; the phone app may ship only these (app store rules). */
+const openFonts = readingFonts.filter((font) => font.license === 'OFL-1.1');
+
+test('fonts without a recorded license are not in the phone app', () => {
+  const assets = readFileSync(new URL('apps/mobile/src/theme/font-assets.ts', root), 'utf8');
+  for (const font of readingFonts.filter((entry) => entry.license !== 'OFL-1.1')) {
+    assert.ok(!existsSync(new URL(font.file, folders[1])), `${font.file} is in the phone app`);
+    assert.ok(!assets.includes(font.file), `${font.file} is bundled by the phone app`);
+  }
+});
+
+test('every openly licensed font file is bundled identically for web and mobile', () => {
+  for (const file of new Set(openFonts.map((font) => font.file))) {
     const [web, mobile] = folders.map((folder) => new URL(file, folder));
     assert.ok(existsSync(web), `missing web font ${file}`);
     assert.ok(existsSync(mobile), `missing mobile font ${file}`);
@@ -45,13 +56,14 @@ test('every registry font file is bundled identically for web and mobile', () =>
   }
 });
 
-test('every bundled font ships with its license text in both folders', () => {
+test('every bundled font ships with its license text next to it', () => {
   for (const font of readingFonts) {
     const license = licenseFiles[font.file];
     assert.ok(license, `no license file recorded for ${font.file}`);
-    const texts = folders.map((folder) => readFileSync(new URL(license, folder), 'utf8'));
-    assert.equal(texts[0], texts[1], `${license} differs between web and mobile`);
+    const shipped = font.license === 'OFL-1.1' ? folders : folders.slice(0, 1);
+    const texts = shipped.map((folder) => readFileSync(new URL(license, folder), 'utf8'));
     if (font.license === 'OFL-1.1') {
+      assert.equal(texts[0], texts[1], `${license} differs between web and mobile`);
       assert.match(texts[0], /SIL Open Font License, Version 1\.1/);
     } else {
       assert.ok(texts[0].includes(font.label), `${license} does not name ${font.label}`);
@@ -102,16 +114,18 @@ test('each role has its default first, at least three fonts, and resolves stale 
   assert.equal(resolveFont('urdu', 'amiri-quran').id, defaultFontIds.urdu);
 });
 
-test('mobile font assets and web @font-face cover every registry family', () => {
+test('mobile font assets and web @font-face cover their registry families', () => {
   const families = [...new Set(readingFonts.map((font) => font.family))];
   const assets = readFileSync(new URL('apps/mobile/src/theme/font-assets.ts', root), 'utf8');
   const css = readFileSync(new URL('apps/web/src/fonts.css', root), 'utf8');
   for (const family of families) {
-    const file = readingFonts.find((font) => font.family === family)!.file;
-    assert.ok(
-      assets.includes(`${family}: require('../../assets/fonts/${file}')`),
-      `font-assets.ts lacks ${family}`,
-    );
+    const { file, license } = readingFonts.find((font) => font.family === family)!;
+    // The phone app bundles the openly licensed fonts only.
+    if (license === 'OFL-1.1')
+      assert.ok(
+        assets.includes(`${family}: require('../../assets/fonts/${file}')`),
+        `font-assets.ts lacks ${family}`,
+      );
     const face = new RegExp(
       `font-family: '${family}';\\s*src: url\\('/fonts/${file.replace('.', '\\.')}'\\)`,
     );
