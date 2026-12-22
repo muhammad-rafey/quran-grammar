@@ -3018,3 +3018,57 @@ span.plain-ayah {
     position: static;
   }
 }
+
+/* Public privacy policy and support pages (/privacy, /support). */
+.legal-page {
+  max-width: 680px;
+  margin-inline: auto;
+  padding: 28px 20px 60px;
+}
+.legal-page nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 28px;
+}
+.legal-page nav button {
+  min-height: 44px;
+  padding-inline: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.legal-page a {
+  display: inline-block;
+  padding-block: 10px;
+  color: var(--accent);
+  text-decoration: underline;
+}
+.legal-page h1 {
+  font-size: 28px;
+  font-weight: 650;
+}
+.legal-page h2 {
+  margin-top: 26px;
+  font-size: 18px;
+  font-weight: 650;
+}
+.legal-page p {
+  margin-top: 8px;
+  line-height: 1.7;
+}
+.legal-page[lang='ur'] p {
+  line-height: 2.1;
+}
+.legal-page .legal-updated {
+  color: var(--muted);
+  font-size: 14px;
+}
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.about-links a {
+  padding-block: 10px;
+}

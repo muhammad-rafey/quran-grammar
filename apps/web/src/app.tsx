@@ -598,6 +598,10 @@ export function App() {
                   Quran.com
                 </a>
               </p>
+              <p className="about-links">
+                <a href="/privacy">{ui.privacyPolicy}</a>
+                <a href="/support">{ui.support}</a>
+              </p>
             </div>
           </section>
         ) : view === 'practice' ? (

@@ -135,6 +135,9 @@ const english = {
   smaller: 'Smaller',
   larger: 'Larger',
   resetTextSize: 'Reset to 100%',
+  privacyPolicy: 'Privacy policy',
+  support: 'Help and support',
+  version: 'Version',
 } as const;
 
 export type UiStrings = { readonly [Key in keyof typeof english]: string };
@@ -273,6 +276,9 @@ const urdu: UiStrings = {
   smaller: 'چھوٹا کریں',
   larger: 'بڑا کریں',
   resetTextSize: 'اصل سائز (۱۰۰٪)',
+  privacyPolicy: 'رازداری کی پالیسی',
+  support: 'مدد اور رابطہ',
+  version: 'ورژن',
 };
 
 /** Validate a stored preference before passing it into the interface. */

@@ -7,6 +7,8 @@ import {
   type TextStyle,
 } from 'react-native';
 import type { ReactNode } from 'react';
+import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
 import { useStudy } from '@/state/study-provider';
 import { useInterface } from '@/state/preferences-provider';
 import { cardStyle, latinInUrdu, lineEndSlack } from '@/theme/tokens';
@@ -221,11 +223,14 @@ const linkStyles = themed((colors) => {
 
 /**
  * Settings → About: the required Quranic Arabic Corpus credit (morphology and grammar) and the
- * Quran.com credit for the ayah translations and Urdu word-by-word meanings.
+ * Quran.com credit for the ayah translations and Urdu word-by-word meanings; the privacy policy
+ * and support pages both app stores require; and the app version.
  */
 export function AboutSection() {
-  const { ui, labelText } = useInterface();
+  const { ui, labelText, count } = useInterface();
   const links = linkStyles(useTheme().colors);
+  const router = useRouter();
+  const version = Constants.expoConfig?.version;
   return (
     <Section title={ui.about}>
       <CreditLink
@@ -239,6 +244,13 @@ export function AboutSection() {
         {`${ui.translationSource}: `}
         <Text style={links.latin}>Quran.com</Text>
       </CreditLink>
+      <Action quiet testID="open-privacy" onPress={() => router.push('/privacy')}>
+        {ui.privacyPolicy}
+      </Action>
+      <Action quiet testID="open-support" onPress={() => router.push('/support')}>
+        {ui.support}
+      </Action>
+      {version ? <Label muted>{`${ui.version} ${count(version)}`}</Label> : null}
     </Section>
   );
 }

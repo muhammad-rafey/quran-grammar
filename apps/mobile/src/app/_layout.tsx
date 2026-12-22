@@ -78,6 +78,8 @@ function AppStack() {
           name="quick-practice"
           options={{ title: ui.quickPractice, headerShown: false }}
         />
+        <Stack.Screen name="privacy" options={{ title: ui.privacyPolicy, headerShown: false }} />
+        <Stack.Screen name="support" options={{ title: ui.support, headerShown: false }} />
       </Stack>
     </>
   );

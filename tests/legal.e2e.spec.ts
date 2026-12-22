@@ -1,0 +1,19 @@
+import { expect, test } from '@playwright/test';
+
+test('privacy policy and support pages open at their public addresses in both languages', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/privacy');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy policy');
+  await expect(page.locator('main')).toContainText('does not collect, share or sell');
+  await expect(page.getByRole('link', { name: 'Contact us' })).toHaveAttribute('href', /^https:/);
+  await page.getByRole('button', { name: 'اردو' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('رازداری کی پالیسی');
+  await expect(page.locator('main')).toHaveAttribute('dir', 'rtl');
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBe(true);
+  await page.goto('/support');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('مدد اور رابطہ');
+});

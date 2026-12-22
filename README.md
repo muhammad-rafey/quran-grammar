@@ -83,7 +83,7 @@ npx playwright install chromium
 npm run test:e2e        # desktop/mobile browser interactions and API failure recovery
 ```
 
-GitHub Actions runs these checks on pushes to main and pull requests. You can also run the Verify workflow manually with a public `base_url` to check a deployed app from GitHub's cloud runner. A successful native bundle is not a signed store build or a device test. Store signing, store accounts and submissions are not configured.
+GitHub Actions runs these checks on pushes to main and pull requests. You can also run the Verify workflow manually with a public `base_url` to check a deployed app from GitHub's cloud runner. A successful native bundle is not a signed store build or a device test. The store build profiles are in `apps/mobile/eas.json`; signing keys and store accounts are not in the repository. See the [store release guide](docs/store-release.md).
 
 ## Docker
 
