@@ -1,6 +1,7 @@
 /*
  * Reading fonts from the shared registry (packages/core/src/fonts.ts): one @font-face per registry
- * `family`. Files and license texts are in public/fonts (identical to apps/mobile/assets/fonts).
+ * `family`. Files and license texts are in public/fonts (identical to apps/mobile/assets/fonts, except
+ * a registry `webFile`).
  * A face is downloaded only when text uses it, so unselected fonts cost nothing.
  */
 @font-face {
@@ -9,8 +10,8 @@
   font-display: swap;
 }
 @font-face {
-  font-family: 'AlQalamQuranMajeed';
-  src: url('/fonts/al-qalam-quran-majeed.ttf') format('truetype');
+  font-family: 'AlQalamQuranMajeedWeb';
+  src: url('/fonts/al-qalam-quran-majeed-web.ttf') format('truetype');
   font-display: swap;
 }
 @font-face {
@@ -26,6 +27,11 @@
 @font-face {
   font-family: 'Nastaliq';
   src: url('/fonts/nastaliq.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JameelNooriNastaleeq';
+  src: url('/fonts/jameel-noori-nastaleeq.woff2') format('woff2');
   font-display: swap;
 }
 @font-face {

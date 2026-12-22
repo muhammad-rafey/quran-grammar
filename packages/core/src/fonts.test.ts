@@ -23,15 +23,33 @@ const roles: FontRole[] = ['quran', 'urdu'];
 /** License text shipped next to each font file (folder-relative names). */
 const licenseFiles: Readonly<Record<string, string>> = {
   'amiri-quran.ttf': 'OFL-Amiri.txt',
-  'al-qalam-quran-majeed.ttf': 'LICENSE-AlQalamQuranMajeed.txt',
+  'al-qalam-quran-majeed-web.ttf': 'LICENSE-AlQalamQuranMajeed.txt',
   'scheherazade-new.ttf': 'OFL-ScheherazadeNew.txt',
   'naskh.ttf': 'OFL-Naskh.txt',
   'nastaliq.ttf': 'OFL-Nastaliq.txt',
+  'jameel-noori-nastaleeq.ttf': 'LICENSE-JameelNooriNastaleeq.txt',
   'lateef.ttf': 'OFL-Lateef.txt',
 };
 
-test('every registry font file is bundled identically for web and mobile', () => {
-  for (const file of new Set(readingFonts.map((font) => font.file))) {
+test('a font with a web file ships it as WOFF2 on the web and as TrueType on mobile', () => {
+  for (const font of readingFonts) {
+    assert.equal(Boolean(font.webFile), Boolean(font.webDownloadMB), `${font.id} download size`);
+    if (!font.webFile) continue;
+    const web = readFileSync(new URL(font.webFile, folders[0]));
+    const mobile = readFileSync(new URL(font.file, folders[1]));
+    assert.equal(web.subarray(0, 4).toString('latin1'), 'wOF2');
+    assert.equal(mobile.readUInt32BE(0), 0x00010000);
+    // Same font: the WOFF2 header repeats the unpacked flavor and number of tables.
+    assert.equal(web.readUInt32BE(4), 0x00010000);
+    assert.equal(web.readUInt16BE(12), mobile.readUInt16BE(4), `${font.id} tables`);
+    assert.equal(Math.ceil(web.length / 1e6), font.webDownloadMB, `${font.id} download size`);
+    assert.ok(!existsSync(new URL(font.file, folders[0])), `${font.file} is not needed on the web`);
+  }
+});
+
+test('every other registry font file is bundled identically for web and mobile', () => {
+  const shared = readingFonts.filter((font) => !font.webFile).map((font) => font.file);
+  for (const file of new Set(shared)) {
     const [web, mobile] = folders.map((folder) => new URL(file, folder));
     assert.ok(existsSync(web), `missing web font ${file}`);
     assert.ok(existsSync(mobile), `missing mobile font ${file}`);
@@ -107,13 +125,13 @@ test('mobile font assets and web @font-face cover every registry family', () => 
   const assets = readFileSync(new URL('apps/mobile/src/theme/font-assets.ts', root), 'utf8');
   const css = readFileSync(new URL('apps/web/src/fonts.css', root), 'utf8');
   for (const family of families) {
-    const file = readingFonts.find((font) => font.family === family)!.file;
+    const { file, webFile = file } = readingFonts.find((font) => font.family === family)!;
     assert.ok(
       assets.includes(`${family}: require('../../assets/fonts/${file}')`),
       `font-assets.ts lacks ${family}`,
     );
     const face = new RegExp(
-      `font-family: '${family}';\\s*src: url\\('/fonts/${file.replace('.', '\\.')}'\\)`,
+      `font-family: '${family}';\\s*src: url\\('/fonts/${webFile.replace('.', '\\.')}'\\)`,
     );
     assert.match(css, face, `fonts.css lacks ${family}`);
   }
