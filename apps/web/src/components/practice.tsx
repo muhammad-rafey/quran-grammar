@@ -24,6 +24,7 @@ import {
   type ReadingFont,
   type UiLanguage,
 } from '@quran-grammar/core';
+import { ReviewedBadge, ReviewProgress, type TopicReviews } from './topic-review';
 import { usePractice, useTopics, type PracticeFilter } from '../use-api';
 
 /**
@@ -323,12 +324,14 @@ export function PracticeGrammar({
   selection,
   onSelect,
   onOpenTopic,
+  reviews,
 }: {
   language: UiLanguage;
   quranFont: ReadingFont;
   selection: PracticeFilter | null;
   onSelect: (filter: PracticeFilter | null) => void;
   onOpenTopic: (id: string, trigger: HTMLElement) => void;
+  reviews: TopicReviews;
 }) {
   const ui = getUiStrings(language);
   const direction = language === 'ur' ? 'rtl' : 'ltr';
@@ -435,6 +438,7 @@ export function PracticeGrammar({
                 {formatCount(shown.length, language)}
                 {query && topics ? ` / ${formatCount(topics.length, language)}` : ''}
               </small>
+              {topics && <ReviewProgress topics={topics} language={language} reviews={reviews} />}
             </h3>
             {shown.length === 0 ? (
               <p className="topic-empty ui" lang={language} dir={direction} role="status">
@@ -466,6 +470,7 @@ export function PracticeGrammar({
                         <span>
                           {formatCount(topic.occurrenceCount, language)} {ui.topicOccurrences}
                         </span>
+                        <ReviewedBadge topicId={topic.id} language={language} reviews={reviews} />
                       </span>
                     </button>
                     <button

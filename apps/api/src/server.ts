@@ -1,5 +1,6 @@
 import type { ContentRepository } from '@quran-grammar/core';
 import { createApp, type ContentSource } from './app';
+import { openReviewStore, type ReviewStore } from './reviews';
 
 const port = Number(process.env.PORT ?? 4000);
 const host = process.env.HOST ?? '0.0.0.0';
@@ -49,8 +50,31 @@ async function chooseRepository(): Promise<{ repository: ContentRepository; sour
   return { repository: getBundledRepository(), source: 'bundled' };
 }
 
+/** Temporary scholar review marks: on only while REVIEWS_FILE is set. */
+async function openReviews(): Promise<ReviewStore | undefined> {
+  const path = process.env.REVIEWS_FILE?.trim();
+  if (!path) return undefined;
+  try {
+    return await openReviewStore(path);
+  } catch (error) {
+    // Study must keep working when the review file cannot be opened.
+    console.error(
+      'Lesson reviews are off; REVIEWS_FILE cannot be opened:',
+      error instanceof Error ? error.message : 'Unknown error',
+    );
+    return undefined;
+  }
+}
+
+const reviews = await openReviews();
 const { repository, source } = await chooseRepository();
-const app = createApp({ repository, source, allowedOrigins, webDist: process.env.WEB_DIST });
+const app = createApp({
+  repository,
+  source,
+  allowedOrigins,
+  webDist: process.env.WEB_DIST,
+  reviews,
+});
 const server = app.listen(port, host, () => {
   console.log(`Quran Grammar API listening on http://${host}:${port}`);
 });

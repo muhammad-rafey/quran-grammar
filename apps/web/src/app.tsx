@@ -26,6 +26,7 @@ import { TextSizeSettings } from './components/text-size-settings';
 import { PracticeGrammar } from './components/practice';
 import { Reading } from './components/reading';
 import { SplitPane } from './components/split-pane';
+import { useTopicReviews } from './components/topic-review';
 import { TopicDialog } from './components/topic-dialog';
 import { WordDetail } from './components/word-detail';
 import { useMobileLayout, useStudy } from './use-study';
@@ -166,6 +167,7 @@ export function App() {
     pushScreen.current = true;
     setTopic({ id, trigger: button });
   };
+  const reviews = useTopicReviews(view === 'practice' || topic !== null);
   const closeTopic = () => stepBack(() => setTopic(null));
   const selectPractice = (filter: PracticeFilter | null) => {
     if (!filter) return stepBack(() => setPractice(null));
@@ -607,6 +609,7 @@ export function App() {
             selection={practice}
             onSelect={selectPractice}
             onOpenTopic={openTopic}
+            reviews={reviews}
           />
         ) : !study ? (
           <section
@@ -712,6 +715,7 @@ export function App() {
             onClose={closeTopic}
             onWord={openWord}
             onPractice={practiseTopic}
+            reviews={reviews}
             translationId={translationId}
             quranFont={quranFont}
           />

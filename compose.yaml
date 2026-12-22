@@ -7,6 +7,10 @@ services:
     environment:
       PORT: '8080'
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      # Temporary scholar review of grammar lessons; remove this line to switch it off.
+      REVIEWS_FILE: /data/topic-reviews.jsonl
+    volumes:
+      - reviews:/data
     ports:
       - '127.0.0.1:${WEB_PORT:-8080}:8080'
     read_only: true
@@ -31,3 +35,5 @@ services:
       options:
         max-size: 2m
         max-file: '3'
+volumes:
+  reviews:
