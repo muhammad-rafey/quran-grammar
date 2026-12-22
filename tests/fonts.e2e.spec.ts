@@ -69,6 +69,19 @@ test('Quran and Urdu fonts are chosen in Settings, applied everywhere and persis
     await expect(group.getByRole('radio')).toHaveCount(fontsForRole(role).length);
     await expect(group.getByRole('radio', { name: defaults[role].label, exact: true })).toBeChecked();
     for (const font of fontsForRole(role)) {
+      if (font.webDownloadMB && font.id !== defaults[role].id) {
+        // A large font is only downloaded once chosen: its option says so instead of a preview.
+        const option = page.locator(`.font-option[data-font="${font.id}"]`);
+        await expect(option.locator('.font-preview-text')).toHaveCount(0);
+        await expect(option).toContainText(`${font.webDownloadMB} MB`);
+        expect(
+          await page.evaluate(
+            (file) => performance.getEntriesByType('resource').some((entry) => entry.name.endsWith(file)),
+            font.webFile!,
+          ),
+        ).toBe(false);
+        continue;
+      }
       // Each option previews the current chapter's first ayah in its own font.
       const preview = page.locator(`.font-option[data-font="${font.id}"] .font-preview-text`);
       await expect(preview).toContainText(

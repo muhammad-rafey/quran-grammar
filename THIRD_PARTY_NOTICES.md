@@ -49,7 +49,7 @@ No general redistribution license for those hosted editions is asserted. No thir
 
 `apps/mobile/LICENSE` records the Expo template's MIT license. It does not assign a general license to this project's original application code or study content.
 
-The bundled reading fonts are distributed under the SIL Open Font License 1.1, except Al Qalam Quran Majeed (below). Each font file is in both `apps/web/public/fonts/` and `apps/mobile/assets/fonts/` (identical bytes) next to its copyright and license file, and is listed in the shared registry `packages/core/src/fonts.ts`:
+The bundled reading fonts are distributed under the SIL Open Font License 1.1, except Al Qalam Quran Majeed and Jameel Noori Nastaleeq (below). Each font file is in both `apps/web/public/fonts/` and `apps/mobile/assets/fonts/` (identical bytes; Jameel Noori Nastaleeq is WOFF2 on the web and TrueType in the apps) next to its copyright and license file, and is listed in the shared registry `packages/core/src/fonts.ts`:
 
 | File | Font | Copyright / source | License file |
 | --- | --- | --- | --- |
@@ -59,10 +59,11 @@ The bundled reading fonts are distributed under the SIL Open Font License 1.1, e
 | `scheherazade-new.ttf` | Scheherazade New 4.500, Regular | SIL Global (Reserved Font Names "Scheherazade", "SIL"), [silnrsi/font-scheherazade](https://github.com/silnrsi/font-scheherazade), file from [google/fonts](https://github.com/google/fonts/tree/main/ofl/scheherazadenew) | `OFL-ScheherazadeNew.txt` |
 | `lateef.ttf` | Lateef 4.400, Regular | SIL Global (Reserved Font Names "Lateef", "SIL"), [silnrsi/font-lateef](https://github.com/silnrsi/font-lateef), file from [google/fonts](https://github.com/google/fonts/tree/main/ofl/lateef) | `OFL-Lateef.txt` |
 | `al-qalam-quran-majeed.ttf` | Al Qalam Quran Majeed (unmodified, renamed on disk) | © Al Qalam; credits Abdul Majeed Khan, Arif Karim, Shakir-ul-Qadree, Jawad; [alqlm.org/fonts](http://www.alqlm.org/fonts) | `LICENSE-AlQalamQuranMajeed.txt` (not open source) |
+| `jameel-noori-nastaleeq.ttf` / `.woff2` | Jameel Noori Nastaleeq 4.00 (unmodified; unpacked to TrueType for the apps) | © 2016 Jameel Nastaleeq Team; file from the npm package [jameel-noori](https://www.npmjs.com/package/jameel-noori) 1.1.2 | `LICENSE-JameelNooriNastaleeq.txt` (not open source) |
 
 The SIL fonts are unmodified and only renamed on disk.
 
-Al Qalam Quran Majeed carries no license text of its own, and part of its glyph outlines are identical to PDMS Saleem Quran Font, whose end-user license forbids distribution without a distribution license from Pakistan Data Management Services. It may be published in builds only with the rights holders' written permission, recorded in `LICENSE-AlQalamQuranMajeed.txt`. DigitalKhatt IndoPak was removed from the app in November 2026.
+Al Qalam Quran Majeed carries no license text of its own, and part of its glyph outlines are identical to PDMS Saleem Quran Font, whose end-user license forbids distribution without a distribution license from Pakistan Data Management Services. It may be published in builds only with the rights holders' written permission, recorded in `LICENSE-AlQalamQuranMajeed.txt`. Jameel Noori Nastaleeq carries only the line "This Font Is Free Of Charge For Urdu Lovers", so it needs the same, recorded in `LICENSE-JameelNooriNastaleeq.txt`. The app's owner stated on 2026-12-23 that they hold both permissions by email; the emails still have to be recorded in those files. DigitalKhatt IndoPak was removed from the app in November 2026.
 
 Fonts whose terms do not clearly permit redistribution in an app are not bundled. This includes the AlQuran IndoPak font by QuranWBW, the King Fahd Complex (KFGQPC) fonts and PDMS Saleem QuranFont.
 

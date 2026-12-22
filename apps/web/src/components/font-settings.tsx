@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import {
   fontsForRole,
+  formatCount,
   getUiStrings,
   translationText,
   quranText,
@@ -94,7 +95,9 @@ export function FontSettings({
           >
             {fontsForRole(role).map((font) => {
               const note = coverageNote(font, language);
-              const preview = sample(font);
+              // A large font is not downloaded just to preview it (see webDownloadMB).
+              const download = font.id !== selected.id && font.webDownloadMB;
+              const preview = download ? '' : sample(font);
               const id = `font-${font.id}`;
               return (
                 <label
@@ -110,7 +113,7 @@ export function FontSettings({
                       checked={font.id === selected.id}
                       aria-labelledby={`${id}-name`}
                       aria-describedby={
-                        [preview && `${id}-preview`, note && `${id}-note`].filter(Boolean).join(' ') ||
+                        [preview && `${id}-preview`, note && `${id}-note`, download && `${id}-download`].filter(Boolean).join(' ') ||
                         undefined
                       }
                       onChange={() => onChange(role, font.id)}
@@ -129,6 +132,11 @@ export function FontSettings({
                         {preview}
                       </span>
                     </span>
+                  )}
+                  {download && (
+                    <small className="font-note" id={`${id}-download`}>
+                      {ui.fontDownload.replace('{size}', formatCount(download, language))}
+                    </small>
                   )}
                   {note && (
                     <small className="font-note" id={`${id}-note`}>

@@ -1,8 +1,8 @@
 /**
  * Selectable reading fonts, shared by web and native. Quranic Arabic and Urdu explanations each
  * have their own choice. Font files live in apps/web/public/fonts and apps/mobile/assets/fonts
- * (same file names, identical bytes), each with its license or permission file; see
- * THIRD_PARTY_NOTICES.md.
+ * (same file names, identical bytes; a font with a `webFile` is served compressed on the web), each
+ * with its license or permission file; see THIRD_PARTY_NOTICES.md.
  * Web declares one @font-face per `family` in apps/web/src/fonts.css; native registers the files
  * with expo-font through apps/mobile/src/theme/font-assets.ts. A `family` always maps to one file,
  * so a file offered for both roles (Noto Naskh Arabic, Scheherazade New) is one face with two
@@ -46,6 +46,13 @@ export interface ReadingFont {
   readonly family: string;
   /** File name in the fonts folders. */
   readonly file: string;
+  /** Large fonts only: the WOFF2 packaging of the same font that the web serves instead of `file`. */
+  readonly webFile?: string;
+  /**
+   * Download size of `webFile` in MB. The web then loads the font only once it is chosen: its
+   * Settings option shows this size instead of a preview until then.
+   */
+  readonly webDownloadMB?: number;
   readonly label: string;
   readonly labelUrdu: string;
   readonly kind: FontStyleKind;
@@ -171,6 +178,28 @@ export const readingFonts: readonly ReadingFont[] = [
     coverageNote: 'Some Quranic marks in quoted Arabic words use a fallback font.',
     coverageNoteUrdu:
       'وضاحتوں میں منقول قرآنی الفاظ کی بعض علامتیں متبادل فونٹ میں دکھائی دیتی ہیں۔',
+  },
+  {
+    id: 'jameel-noori-nastaleeq',
+    role: 'urdu',
+    family: 'JameelNooriNastaleeq',
+    file: 'jameel-noori-nastaleeq.ttf',
+    webFile: 'jameel-noori-nastaleeq.woff2',
+    webDownloadMB: 10,
+    label: 'Jameel Noori Nastaleeq',
+    labelUrdu: 'جمیل نوری نستعلیق',
+    kind: 'nastaliq',
+    // Drawn small and narrow (alef 0.543em vs Naskh 0.671em); 1.3 matches Noto Nastaliq's look.
+    scale: 1.3,
+    // Ink: «لِّلْمُحْسِنِينَ» reaches 2.035em, «إِبْرَٰهِـۧمَ» 0.503em below; 99.9% of words stay
+    // within 1.692em / 0.459em.
+    metrics: { ascent: 1.255, descent: 0.439, inkTop: 2.035, inkBottom: 0.503 },
+    license: 'permission',
+    // Missing characters of the Quranic words quoted in Urdu explanations, chiefly alif wasla
+    // U+0671 (42,229 uses), tatweel U+0640, U+06DF, U+06ED, U+06E5, U+06E2, U+06E6 and U+0654.
+    coverageNote: 'Some letters and marks in quoted Arabic words use a fallback font.',
+    coverageNoteUrdu:
+      'وضاحتوں میں منقول قرآنی الفاظ کے بعض حروف اور علامتیں متبادل فونٹ میں دکھائی دیتی ہیں۔',
   },
   {
     id: 'lateef',

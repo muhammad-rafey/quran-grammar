@@ -1,0 +1,23 @@
+Jameel Noori Nastaleeq
+
+Files (version 4.00, September 1, 2021):
+- web: jameel-noori-nastaleeq.woff2, unmodified from the npm package jameel-noori
+  1.1.2 (https://www.npmjs.com/package/jameel-noori); only renamed.
+  SHA-1: 3bb59cfc2c914544bfc75de9d45e0e9e34e93bd1
+- phone apps: jameel-noori-nastaleeq.ttf, the same font unpacked from WOFF2 to
+  TrueType because the apps cannot load WOFF2; no glyph or table was edited.
+  SHA-1: 8eceb7f32f8fbf16ecba5f5fc07bc9047a359a5d
+
+Copyright and license text embedded in the font:
+  Copyright (c) 2016 by Jameel Nastaleeq Team. All rights reserved.
+  Jameel Noori Nastaleeq is a trademark of Jameel Nastaleeq Team.
+  URL: http://www.urduweb.org/mehfil/
+  "This Font Is Free Of Charge For Urdu Lovers"
+
+This font is NOT under an open-source license (the npm package's "ISC" label is
+its packager's, not the font owners'). All rights remain with its rights holders.
+Do not reuse, modify or redistribute it outside this app.
+
+Redistribution permission: on 2026-12-23 the app's owner stated that they hold the
+permission by email. The email has not been seen or filed here yet. Add who granted
+it, the date and what it covers (website, iOS, Android) before a store release.
