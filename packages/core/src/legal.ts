@@ -52,6 +52,10 @@ const privacy: Readonly<Record<UiLanguage, LegalPage>> = {
         text: 'The Quran Grammar website saves the same settings in your browser. Like any website, its server receives your IP address and browser type in order to send you a page, and may keep them in technical logs for security and troubleshooting.',
       },
       {
+        heading: 'Lesson reviewers on the website',
+        text: 'The website currently lets scholars mark grammar lessons as reviewed. If you mark a lesson, the name you type, the lesson and the time are stored on our server, and anyone can see them. You can use a name of your choice. To have your name removed, contact us through the link below. This feature is not in the phone app.',
+      },
+      {
         heading: 'Children',
         text: 'The app is suitable for all ages and does not collect data from anyone, including children.',
       },
@@ -93,6 +97,10 @@ const privacy: Readonly<Record<UiLanguage, LegalPage>> = {
       {
         heading: 'ویب سائٹ',
         text: 'قرآن گرامر کی ویب سائٹ یہی ترتیبات آپ کے براؤزر میں محفوظ کرتی ہے۔ ہر ویب سائٹ کی طرح اس کا سرور صفحہ بھیجنے کے لیے آپ کا آئی پی ایڈریس اور براؤزر کی قسم وصول کرتا ہے، اور حفاظت اور خرابی دور کرنے کے لیے انہیں تکنیکی لاگ میں رکھ سکتا ہے۔',
+      },
+      {
+        heading: 'ویب سائٹ پر اسباق کی نظرِ ثانی',
+        text: 'ویب سائٹ پر فی الحال علما قواعد کے اسباق کو نظرِ ثانی شدہ نشان زد کر سکتے ہیں۔ اگر آپ کوئی سبق نشان زد کریں تو آپ کا لکھا ہوا نام، سبق اور وقت ہمارے سرور پر محفوظ ہوتے ہیں اور ہر کوئی انہیں دیکھ سکتا ہے۔ آپ اپنی پسند کا کوئی بھی نام لکھ سکتے ہیں۔ اپنا نام ہٹوانے کے لیے نیچے دیے گئے لنک سے رابطہ کریں۔ یہ سہولت فون ایپ میں نہیں ہے۔',
       },
       {
         heading: 'بچے',
