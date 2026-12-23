@@ -4,7 +4,7 @@ Checked against both stores' published rules on 2026-12-23. Rules change: rechec
 
 ## Do not submit until these are settled
 
-1. **Public addresses.** Deploy this version of the website to a stable HTTPS domain so that `/privacy` and `/support` open for everyone.
+1. **Public addresses.** The website is live at `https://quran-grammar.659.duckdns.org`. Its `/privacy` and `/support` pages must stay online while the app is on sale. If the address changes, update both store listings.
 2. **Contact.** `supportUrl` in `packages/core/src/legal.ts` points at this repository's public issues page. Replace it with an email or contact page if the repository becomes private.
 3. **Real devices.** Test a release build on at least one iPhone, one iPad and one Android phone.
 
@@ -40,8 +40,8 @@ These describe the app as it is now: no accounts, ads, analytics, purchases or n
 
 | Question | Answer |
 | --- | --- |
-| Privacy policy | `https://<your domain>/privacy` |
-| Support address (Apple) | `https://<your domain>/support` |
+| Privacy policy | `https://quran-grammar.659.duckdns.org/privacy` |
+| Support address (Apple) | `https://quran-grammar.659.duckdns.org/support` |
 | App Privacy (Apple) | Data Not Collected |
 | Tracking (Apple) | No |
 | Data safety (Google) | No user data collected or shared |
