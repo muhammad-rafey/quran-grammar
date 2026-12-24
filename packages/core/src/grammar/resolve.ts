@@ -2,6 +2,7 @@
  * Pure shaping helpers shared by every ContentRepository implementation (bundled, SQL), so all
  * data sources return byte-identical JSON. Light: no content imports.
  */
+import { unbrokenWord } from '../fonts';
 import type {
   GrammarTopicDetail,
   GrammarTopicRecord,
@@ -70,7 +71,12 @@ export function toResolvedExample(value: {
   };
 }
 
-/** An ayah's IndoPak text: its words' IndoPak texts joined by spaces; '' unless all have one. */
+/**
+ * An ayah's IndoPak text: its words' IndoPak texts joined by spaces, each word kept together
+ * (unbrokenWord); '' unless all have one.
+ */
 export function joinIndoPak(texts: readonly (string | null | undefined)[]): string {
-  return texts.length > 0 && texts.every((text) => text) ? texts.join(' ') : '';
+  return texts.length > 0 && texts.every((text) => text)
+    ? texts.map((text) => unbrokenWord(text!)).join(' ')
+    : '';
 }

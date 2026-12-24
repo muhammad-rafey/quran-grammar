@@ -171,7 +171,7 @@ test('content database: version, studies, topics and practice', { skip }, async 
         assert.equal(example.ayahArabic, ayahWords.map((row) => row.arabic).join(' '));
         assert.equal(
           example.ayahArabicIndoPak,
-          ayahWords.map((row) => row.arabic_indopak).join(' '),
+          ayahWords.map((row) => core.unbrokenWord(row.arabic_indopak)).join(' '),
         );
       }
       const questions = await repository.getPracticeQuestions({ topicId: summary.id });

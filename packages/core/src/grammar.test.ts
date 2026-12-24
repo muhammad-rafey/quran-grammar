@@ -21,6 +21,7 @@ import {
   resolveFont,
   shownOptions,
   splitAyahAtWord,
+  unbrokenWord,
   withoutPauseMarks,
   translationIds,
 } from './index';
@@ -195,8 +196,14 @@ test('bundled repository resolves topic details, summaries and practice sets', a
     assert.ok(example.ayahArabic.split(' ').includes(word.arabic));
     assert.equal(example.wordArabicIndoPak, word.arabicIndoPak);
     const ayahWords = studyBySurah.get(example.surah)!.words.filter((w) => w.ayah === example.ayah);
-    assert.equal(example.ayahArabicIndoPak, ayahWords.map((w) => w.arabicIndoPak).join(' '));
-    assert.equal(`${example.surah}:${example.ayah}`, example.wordId.split(':').slice(0, 2).join(':'));
+    assert.equal(
+      example.ayahArabicIndoPak,
+      ayahWords.map((w) => unbrokenWord(w.arabicIndoPak!)).join(' '),
+    );
+    assert.equal(
+      `${example.surah}:${example.ayah}`,
+      example.wordId.split(':').slice(0, 2).join(':'),
+    );
     // Examples carry the ayah's six translations, in catalog order, from the lesson itself.
     const ayah = studyBySurah.get(example.surah)!.ayahs[example.ayah - 1];
     assert.deepEqual(Object.keys(example.translations), translationIds);
@@ -215,10 +222,10 @@ test('bundled repository resolves topic details, summaries and practice sets', a
   assert.equal((await repository.getStudy(3))!.words.length, 3481);
 });
 
-/** Words joined as `exampleQuranText` does it: in Uthmani text no line begins with a pause sign. */
+/** Words joined as `exampleQuranText` does it: no line break inside a word or before its sign. */
 const joined = (drawn: readonly string[], { script }: { readonly script?: string | undefined }) =>
   script === 'indopak'
-    ? drawn.join(' ')
+    ? drawn.map(unbrokenWord).join(' ')
     : drawn.join(' ').replace(/ +(?=[\u06D6-\u06DC\u06E9])/g, (gap) => '\u00A0'.repeat(gap.length));
 
 test('topic examples and word options carry the IndoPak text for IndoPak fonts', async () => {

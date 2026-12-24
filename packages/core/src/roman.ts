@@ -62,6 +62,7 @@
  * Limits: without vowels, different words can share a skeleton (رب/ریب "rb", میں/مِن "mn"), so
  * very short queries are broad; callers rank exact and prefix matches first.
  */
+import { editDistance } from './edit-distance';
 
 /** Strength of a match: 0 exact, 1 prefix, 2 substring, 3 typo; `distance` counts typos. */
 export interface RomanScore {
@@ -129,8 +130,11 @@ function arabicVariants(word: string): string[] {
   const variants = [arabicSkeleton(word)];
   const bare = word.replace(arabicPrefix, '');
   if (bare !== word) variants.push(arabicSkeleton(bare));
-  // و/ف/ب attached without the article: وَهُوَ, فَقَالَ, بِسْمِ.
-  else if (/^[وفب]../.test(word)) variants.push(arabicSkeleton(word.slice(1)));
+  // و/ف/ب attached without the article: وَهُوَ, فَقَالَ, بِسْمِ. Not in فعل, whose rest is one consonant.
+  else if (/^[وفب]../.test(word)) {
+    const rest = arabicSkeleton(word.slice(1));
+    if (rest.length > 1) variants.push(rest);
+  }
   return [...new Set(variants.filter(Boolean))];
 }
 
@@ -295,33 +299,9 @@ function includes(target: string, query: string): boolean {
   return false;
 }
 
-/** Optimal string alignment distance with skeleton letter equivalence, capped at `max + 1`. */
-export function romanDistance(query: string, target: string, max: number): number {
-  if (Math.abs(query.length - target.length) > max) return max + 1;
-  let previous2: number[] = [];
-  let previous = Array.from({ length: target.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= query.length; i += 1) {
-    const current = [i];
-    let rowMin = i;
-    for (let j = 1; j <= target.length; j += 1) {
-      const cost = same(query[i - 1]!, target[j - 1]!) ? 0 : 1;
-      let value = Math.min(previous[j]! + 1, current[j - 1]! + 1, previous[j - 1]! + cost);
-      if (
-        i > 1 &&
-        j > 1 &&
-        same(query[i - 1]!, target[j - 2]!) &&
-        same(query[i - 2]!, target[j - 1]!)
-      )
-        value = Math.min(value, previous2[j - 2]! + 1);
-      current.push(value);
-      rowMin = Math.min(rowMin, value);
-    }
-    if (rowMin > max) return max + 1;
-    previous2 = previous;
-    previous = current;
-  }
-  return previous[target.length]!;
-}
+/** The typos between two skeletons (`editDistance`), with ض/ظ met by a typed d or z. */
+export const romanDistance = (query: string, target: string, max: number): number =>
+  editDistance(query, target, max, same);
 
 /** Typos allowed for a skeleton: none below 4 letters, one from 4, two from 8. */
 export function romanTypoLimit(length: number): number {
@@ -420,43 +400,62 @@ export function matchesRoman(query: string, ...texts: readonly string[]): boolea
 
 /** Words that carry no meaning in a search ("the past tense", "verbs of praise"). */
 const englishStopWords = new Set([
-  'the', 'a', 'an', 'of', 'and', 'or', 'in', 'on', 'to', 'for', 'with', 'by', 'its', 'is',
-  'tense', 'form', 'forms',
+  'the',
+  'a',
+  'an',
+  'of',
+  'and',
+  'or',
+  'in',
+  'on',
+  'to',
+  'for',
+  'with',
+  'by',
+  'its',
+  'is',
+  'tense',
+  'voice',
+  'form',
+  'forms',
 ]);
 
 /**
  * Everyday English words for grammar terms the topic titles name differently. Search aliases
  * only; they do not change any title.
  */
-const englishSynonyms: Record<string, readonly string[]> = {
-  possessive: ['idafa', 'genitive'],
-  possession: ['idafa', 'genitive'],
-  past: ['perfect', 'past'],
-  present: ['imperfect'],
-  command: ['imperative', 'command'],
-  order: ['imperative'],
-  question: ['interrogative'],
-  questions: ['interrogative'],
-  negative: ['negation', 'negative'],
-  not: ['negation', 'negative'],
-  plural: ['plural'],
-  pronouns: ['pronoun'],
-  verbs: ['verb'],
-  nouns: ['noun'],
-  preposition: ['preposition'],
-  prepositions: ['preposition'],
-  adjectives: ['adjective'],
-  if: ['conditional', 'condition'],
-  this: ['demonstrative'],
-  that: ['demonstrative'],
-  who: ['relative'],
-  which: ['relative'],
-  except: ['exception'],
-  calling: ['vocative'],
-  swearing: ['oath'],
-  comparative: ['elative', 'comparative'],
-  superlative: ['elative', 'superlative'],
-};
+const englishSynonyms: ReadonlyMap<string, readonly string[]> = new Map(
+  Object.entries({
+    possessive: ['idafa', 'genitive'],
+    possession: ['idafa', 'genitive'],
+    past: ['perfect', 'past'],
+    present: ['imperfect'],
+    command: ['imperative', 'command'],
+    order: ['imperative'],
+    question: ['interrogative'],
+    questions: ['interrogative'],
+    negative: ['negation', 'negative'],
+    not: ['negation', 'negative'],
+    plural: ['plural'],
+    pronoun: ['relative'],
+    pronouns: ['pronoun', 'relative'],
+    verbs: ['verb'],
+    nouns: ['noun'],
+    preposition: ['preposition'],
+    prepositions: ['preposition'],
+    adjectives: ['adjective'],
+    if: ['conditional', 'condition'],
+    this: ['demonstrative'],
+    that: ['demonstrative'],
+    who: ['relative'],
+    which: ['relative'],
+    except: ['exception'],
+    calling: ['vocative'],
+    swearing: ['oath'],
+    comparative: ['elative', 'comparative'],
+    superlative: ['elative', 'superlative'],
+  }),
+);
 
 /** A text prepared once for repeated English matching. */
 export interface EnglishTarget {
@@ -472,7 +471,7 @@ export function englishTarget(...texts: readonly string[]): EnglishTarget {
 function englishWordScore(query: string, target: EnglishTarget): RomanScore | undefined {
   let best: RomanScore | undefined;
   // A later synonym ranks slightly lower: "possessive" lists idafa before genitive.
-  const candidates = [query, ...(englishSynonyms[query] ?? [])];
+  const candidates = [query, ...(englishSynonyms.get(query) ?? [])];
   for (const [index, candidate] of candidates.entries()) {
     const penalty = index / 10;
     for (const word of target.words) {

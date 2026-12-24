@@ -71,16 +71,6 @@ export function blockIndexOf(blocks: readonly FlowBlock[], ayah: number): number
   return Math.max(0, low);
 }
 
-const wordJoiner = String.fromCharCode(0x2060);
-
-/**
- * A word's text kept on one line: some IndoPak words contain a space («وَ يُقِيۡمُوۡنَ», 2:3:3), and
- * a line break there split the word. A word joiner after the space forbids that break.
- */
-export function unbrokenWord(text: string): string {
-  return text.includes(' ') ? text.replace(/ /g, ` ${wordJoiner}`) : text;
-}
-
 export type FlowPiece<W> =
   | { readonly kind: 'word'; readonly word: W; readonly lead: string; readonly text: string }
   | { readonly kind: 'end'; readonly ayah: number; readonly lead: string; readonly text: string };

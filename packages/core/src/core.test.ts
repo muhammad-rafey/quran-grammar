@@ -331,12 +331,16 @@ test('samples of the texts in Settings end after a whole word', () => {
   const { ayah, words } = previewAyah(getStudy(2))!;
   assert.equal(
     quranSample(words, uthmani),
+    // No line begins with a pause sign («رَيْبَ ۛ»).
     `${words
       .slice(0, 6)
-      .map((word) => word.arabic)
+      .map((word) => word.arabic.replace(' ', '\u00A0'))
       .join(' ')}\u00A0…`,
   );
-  assert.equal(quranSample(words, uthmani, 7), words.map((word) => word.arabic).join(' '));
+  assert.equal(
+    quranSample(words, uthmani, 7).replaceAll('\u00A0', ' '),
+    words.map((word) => word.arabic).join(' '),
+  );
   // Al Qalam has the text of the IndoPak Mushaf.
   assert.ok(quranSample(words, indoPak).startsWith(words[0].arabicIndoPak!));
   for (const id of translationIds) {

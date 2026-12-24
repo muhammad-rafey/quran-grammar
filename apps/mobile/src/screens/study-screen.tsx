@@ -42,6 +42,7 @@ import {
   quranText,
   quranAyahEndGap,
   quranWordGap,
+  unbrokenWord,
   type Ayah,
   type PartOfSpeechFilter,
   type StudyData,
@@ -76,7 +77,6 @@ import {
   groupFlowBlocks,
   lineAtPart,
   partAbove,
-  unbrokenWord,
   type AyahLine,
   type FlowBlock,
 } from './mushaf-flow';

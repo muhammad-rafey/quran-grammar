@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   defaultFontIds,
   drawnSigns,
+  exampleQuranText,
   fontsForRole,
   headword,
   isUrduRemark,
@@ -14,10 +15,13 @@ import {
   quranWordGapExtra,
   quranAyahEndGap,
   spaceQuranText,
+  splitAyahAtWord,
   readingFonts,
   resolveFont,
+  unbrokenWord,
   type FontRole,
 } from './fonts';
+import { joinIndoPak } from './grammar/resolve';
 import { studies } from './registry';
 
 const root = new URL('../../../', import.meta.url);
@@ -221,6 +225,48 @@ test('IndoPak running text gets wider word gaps, wider still after an overhangin
   // 2:30:17: the vowel sign after the mark does not hide it.
   assert.equal(spaceQuranText('الدِّمَآءَۚ وَ', indoPak), `الدِّمَآءَۚ${spaces(7)}\u2060 وَ`);
   assert.equal(spaceQuranText('هُوَۙ الۡحَىُّ', uthmani), 'هُوَۙ الۡحَىُّ');
+});
+
+test('the space inside an IndoPak word is not widened, and no line breaks there', () => {
+  const indoPak = resolveFont('quran', 'al-qalam-quran-majeed');
+  assert.equal(unbrokenWord('ذٰلِكَ'), 'ذٰلِكَ');
+  const inner = studies
+    .flatMap((study) => study.words)
+    .filter((w) => w.arabicIndoPak?.includes(' '));
+  assert.ok(inner.length > 800);
+  const word = inner.find((entry) => entry.id === '35:13:16')!;
+  const kept = unbrokenWord(word.arabicIndoPak!);
+  assert.equal(kept.replace('\u2060', ''), word.arabicIndoPak);
+  assert.equal(unbrokenWord(kept), kept);
+  assert.equal(spaceQuranText(kept, indoPak), kept);
+  assert.equal(spaceQuranText(`${kept} ${kept}`, indoPak), `${kept}   ${kept}`);
+  // Every word of an ayah with such a word is marked at its own place.
+  for (const study of studies) {
+    const ayahs = new Set(
+      study.words.filter((w) => w.arabicIndoPak?.includes(' ')).map((w) => w.ayah),
+    );
+    for (const number of ayahs) {
+      const words = study.words.filter((entry) => entry.ayah === number);
+      const texts = words.map((entry) => entry.arabicIndoPak);
+      for (const entry of words) {
+        const shown = exampleQuranText(
+          {
+            wordArabic: entry.arabic,
+            wordArabicIndoPak: entry.arabicIndoPak!,
+            ayahArabic: words.map((other) => other.arabic).join(' '),
+            ayahArabicIndoPak: joinIndoPak(texts),
+          },
+          indoPak,
+        );
+        const parts = splitAyahAtWord(shown.ayah, shown.word, entry.position);
+        assert.equal(
+          parts?.before.split(/ (?!\u2060)/).filter(Boolean).length,
+          entry.position - 1,
+          entry.id,
+        );
+      }
+    }
+  }
 });
 
 test('signs that a font prints over each other are drawn apart, and stay the same signs', () => {

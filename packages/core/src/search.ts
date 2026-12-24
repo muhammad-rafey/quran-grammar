@@ -22,6 +22,24 @@ export function normalizeText(value: string): string {
 }
 
 /**
+ * Arabic and Urdu words in one spelling: the shared `normalizeText` (marks, alef forms, ya and
+ * kaf) plus ta marbuta/ha (ة ۃ ہ ھ → ه), Urdu ے and hamza seats (ئ → ي, ؤ → و).
+ */
+export function arabicWords(value: string): string[] {
+  return normalizeText(value)
+    .replace(/[ةۃہھۂ]/g, 'ه')
+    .replace(/[ےۓئ]/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ء/g, '')
+    .split(/[\s،؛؟۔.,:;!?'"()\-–]+/)
+    .filter(Boolean);
+}
+
+/** An Arabic word without its article. الم of «الم نشرح» and آل of «آل عمران» are not articles. */
+export const withoutArticle = (word: string): string =>
+  word.length > 3 && word.startsWith('ال') ? word.slice(2) : word;
+
+/**
  * A Quranic word without the pause signs Quran.com's Uthmani text carries with it: a leading
  * rub el hizb («۞ إِنَّ»), trailing space-separated waqf/sajdah signs («رَيْبَ ۛ», «ٱلْعَظِيمِ ۩»)
  * and bidi marks (the same rule as content-pipeline/full-quran/scripts/build.py `pause_free`). Word

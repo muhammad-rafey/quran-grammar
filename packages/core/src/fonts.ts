@@ -463,7 +463,14 @@ export const isUrduRemark = (form: string): boolean => /[ٹپچڈڑژکگںہھ�
  * file). In some words the last vowel sign comes after the mark.
  */
 const overhangingPauseMark =
-  /[\u0615\u06D6-\u06DB\u06E9\u06EB\uE000-\uF8FF] ?[\u0614\u064B-\u0652]?$/;
+  /[\u0615\u06D6-\u06DB\u06E9\u06EB\uE000-\uF8FF](?: \u2060?)?[\u0614\u064B-\u0652]?$/;
+
+/**
+ * A word's text kept together: some IndoPak words contain a space («ذٰ لِكَ», «وَ يُقِيۡمُوۡنَ»). The word
+ * joiner after it forbids a line break there, and tells it from the wider space between two words
+ * (spaceQuranText).
+ */
+export const unbrokenWord = (text: string): string => text.replace(/ (?!\u2060)/g, ' \u2060');
 
 /** Al Qalam Quran Majeed's space advance (em); its gaps are counted in these spaces. */
 const indoPakSpace = 0.1;
@@ -521,8 +528,9 @@ export function quranAyahEndGapExtra(lastWord: string, font: Pick<ReadingFont, '
 }
 
 /**
- * Running Quranic text joined by single spaces (an ayah, or part of one) with each space replaced
- * by `quranWordGap`. `before` is the text shown just before `text` (for a part of an ayah).
+ * Running Quranic text joined by single spaces (an ayah, or part of one) with each space between
+ * two words replaced by `quranWordGap`; those inside a word (unbrokenWord) stay. `before` is the
+ * text shown just before `text` (for a part of an ayah).
  */
 export function spaceQuranText(
   text: string,
@@ -530,9 +538,9 @@ export function spaceQuranText(
   before = '',
 ): string {
   if (font.script !== 'indopak') return text;
-  // Three characters are enough to know a pause mark, also with a vowel sign after it.
-  return text.replace(/ /g, (_, offset: number) =>
-    quranWordGap(offset > 0 ? text.slice(Math.max(0, offset - 3), offset) : before, font),
+  // Four characters are enough to know a pause mark, also with a vowel sign after it.
+  return text.replace(/ (?!\u2060)/g, (_, offset: number) =>
+    quranWordGap(offset > 0 ? text.slice(Math.max(0, offset - 4), offset) : before, font),
   );
 }
 
@@ -551,6 +559,14 @@ export function practiceOptionText(
 /** The space before a pause sign of the Uthmani text («رَيْبَ ۛ»): the sign must not begin a line. */
 const spaceBeforeSign = / +(?=[\u06D6-\u06DC\u06E9])/g;
 
+/** A word, or an ayah of `joinIndoPak`, as running text draws it: no line break inside a word. */
+export function runningText(text: string, font: Pick<ReadingFont, 'script' | 'signs'>): string {
+  const signs = drawnSigns(text, font);
+  // Al Qalam's no-break space has no width.
+  if (font.script === 'indopak') return signs;
+  return signs.replace(spaceBeforeSign, (spaces) => '\u00A0'.repeat(spaces.length));
+}
+
 /**
  * A grammar-topic example's word and ayah in one orthography for a font (see `quranText`): the
  * IndoPak pair when the font is IndoPak and both texts exist, otherwise the Uthmani pair, so the
@@ -567,40 +583,32 @@ export function exampleQuranText(
 ): { readonly word: string; readonly ayah: string } {
   const [word, ayah] =
     font.script === 'indopak' && example.wordArabicIndoPak && example.ayahArabicIndoPak
-      ? [example.wordArabicIndoPak, example.ayahArabicIndoPak]
+      ? [unbrokenWord(example.wordArabicIndoPak), example.ayahArabicIndoPak]
       : [example.wordArabic, example.ayahArabic];
-  const drawn = (text: string) => {
-    const signs = drawnSigns(text, font);
-    // Al Qalam's no-break space has no width.
-    if (font.script === 'indopak') return signs;
-    return signs.replace(spaceBeforeSign, (spaces) => '\u00A0'.repeat(spaces.length));
-  };
-  return { word: drawn(word), ayah: drawn(ayah) };
+  return { word: runningText(word, font), ayah: runningText(ayah, font) };
 }
 
-/**
- * Split an ayah (its words joined by single spaces) around the word at `position` (1-based), for
- * highlighting it in place; null when the word text is not in the ayah. Words may themselves
- * contain spaces (IndoPak «وَ عَمِلُوا», «ذٰ لِكُمُ», attached pause signs), so the ayah is not split
- * on spaces: the word is the first space-delimited match with at least `position - 1` spaces
- * before it (a word's own spaces only add to that count). With repeated words and inner spaces
- * the match can be an identical earlier word (2 of 77,429 IndoPak words; none in topic examples).
- * The spaces of Uthmani pause signs («رَيْبَ ۛ») and a leading ۞ are not counted (`separatesWords`).
- */
 /** A space-led pause/sajdah sign token of Quran.com's Uthmani text (« ۛ», «  ۖ», « ۩‏»). */
 const pauseToken = / *[\u06d6-\u06dc\u06e9\u200e\u200f\u061c]+(?: |$)/y;
 
 /**
- * Whether the character at `index` is a space between two words: not the space inside a word
- * before its pause sign («رَيْبَ ۛ») or after a leading rub el hizb («۞ هَيْهَاتَ», 23:36:1).
+ * Whether the character at `index` is a space between two words: not the space inside an IndoPak
+ * word (unbrokenWord), before a pause sign («رَيْبَ ۛ») or after a leading rub el hizb
+ * («۞ هَيْهَاتَ», 23:36:1).
  */
 function separatesWords(text: string, index: number): boolean {
-  if (text[index] !== ' ') return false;
+  if (text[index] !== ' ' || text[index + 1] === '\u2060') return false;
   if (index === 1 && text[0] === '\u06de') return false;
   pauseToken.lastIndex = index + 1;
   return !pauseToken.test(text);
 }
 
+/**
+ * Split an ayah (its words joined by single spaces) around the word at `position` (1-based), for
+ * highlighting it in place; null when the word text is not in the ayah. Words may themselves
+ * contain spaces, so the ayah is not split on spaces: the word is the first match between two of
+ * them with at least `position - 1` spaces between words before it.
+ */
 export function splitAyahAtWord(
   ayah: string,
   word: string,

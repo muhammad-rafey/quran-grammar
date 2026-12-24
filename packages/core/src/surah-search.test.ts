@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { searchSurahs, surahCatalog, type SurahSearchResult } from './index';
-import { editDistance } from './surah-search';
+import { editDistance } from './edit-distance';
 import { surahSearchNames } from './surah-names';
 
 const numbers = (results: SurahSearchResult[]) => results.map((result) => result.surah.number);
@@ -38,8 +38,28 @@ test('search names cover every Surah once, in order, with an English meaning', (
 });
 
 test('numbers in any script open that Surah first, then the numbers they begin', () => {
-  for (const query of ['2', '٢', '۲', ' 2 ', 'surah 2', 'Surah 2', 'sura 2', 'سورۃ ۲', 'سورة ٢', '002'])
-    assert.deepEqual(top(query), { surah: surahCatalog[1], ayah: undefined, match: 'number' }, query);
+  for (const query of [
+    '2',
+    '٢',
+    '۲',
+    ' 2 ',
+    'surah 2',
+    'Surah 2',
+    'sura 2',
+    'سورۃ ۲',
+    'سورة ٢',
+    '002',
+    'surah2',
+    'surah no 2',
+    'surah no. 2',
+    'surah number 2',
+    'سورت نمبر ۲',
+  ])
+    assert.deepEqual(
+      top(query),
+      { surah: surahCatalog[1], ayah: undefined, match: 'number' },
+      query,
+    );
   assert.deepEqual(numbers(searchSurahs('36')), [36]);
   assert.deepEqual(numbers(searchSurahs('۳۶')), [36]);
   assert.deepEqual(numbers(searchSurahs('11')), [11, 110, 111, 112, 113, 114]);
@@ -73,6 +93,43 @@ test('"surah:ayah" and "name ayah" carry a valid ayah, in any digits and separat
   assert.deepEqual(top('yasin:12'), { surah: surahCatalog[35], ayah: 12, match: 'exact' });
   assert.deepEqual(top('البقرة ٢٥٥'), { surah: surahCatalog[1], ayah: 255, match: 'exact' });
   assert.deepEqual(top('baqarah 300'), { surah: surahCatalog[1], ayah: undefined, match: 'exact' });
+  // Words that only announce the number, also in the app's own «البقرة، آیت ۲۵۵».
+  for (const query of [
+    'surah 2 ayah 255',
+    '2 ayah 255',
+    '2, verse no. 255',
+    'سورۃ ۲ آیت ۲۵۵',
+    'سورۃ نمبر ۲، آیت نمبر ۲۵۵',
+  ])
+    assert.deepEqual(
+      searchSurahs(query),
+      [{ surah: surahCatalog[1], ayah: 255, match: 'number' }],
+      query,
+    );
+  for (const query of [
+    'baqarah verse 255',
+    'Al-Baqarah, Ayah 255',
+    'surah baqarah ayat number 255',
+    'baqarah ayah255',
+    'البقرہ آیت ۲۵۵',
+    'البقرة، آیت ۲۵۵',
+    'سورۃ البقرہ آیت۲۵۵',
+    'البقرة آية ٢٥٥',
+  ])
+    assert.deepEqual(top(query), { surah: surahCatalog[1], ayah: 255, match: 'exact' }, query);
+  for (const [query, surah] of [
+    ['al-fath ayah 3', 48],
+    ['qaf ayah 3', 50],
+    ['ya-sin ayah 3', 36],
+  ] as const)
+    assert.deepEqual([top(query)?.surah.number, top(query)?.ayah], [surah, 3], query);
+  // While the number is still missing, the Surah stays in the list.
+  for (const query of ['baqarah ayah', 'baqarah ayat ', 'البقرہ آیت'])
+    assert.deepEqual(
+      top(query),
+      { surah: surahCatalog[1], ayah: undefined, match: 'exact' },
+      query,
+    );
   // The ayah is checked per Surah: Qaf has no ayah 50, Al-Kahf does.
   const kahf = searchSurahs('kahf 50');
   assert.equal(kahf[0]?.ayah, 50);
@@ -117,11 +174,16 @@ test('Arabic and Urdu spellings meet: alef, ta marbuta/ha, ya, kaf, marks and th
     [17, ['الإسراء', 'الاسراء', 'اسراء', 'بنی اسرائیل']],
     [20, ['طه', 'طٰہٰ', 'طہ']],
     [36, ['يس', 'یس', 'یٰسٓ', 'یاسین', 'یسین']],
+    [38, ['ص', 'صاد']],
+    [50, ['ق', 'قاف']],
     [55, ['الرحمن', 'الرحمٰن', 'رحمن', 'رحمان']],
     [56, ['الواقعة', 'واقعہ']],
     [67, ['الملك', 'الملک', 'ملک', 'تبارک']],
+    [68, ['القلم', 'نون']],
     [76, ['الانسان', 'الإنسان', 'انسان', 'دہر']],
-    [112, ['الإخلاص', 'اخلاص', 'توحید']],
+    [96, ['العلق', 'اقرأ', 'اقراء']],
+    [111, ['المسد', 'ابی لہب', 'ابو لہب', 'تبت']],
+    [112, ['الإخلاص', 'اخلاص', 'توحید', 'قل ہو اللہ', 'قل هو الله']],
     [114, ['الناس', 'ناس']],
   ];
   for (const [number, queries] of expectations)

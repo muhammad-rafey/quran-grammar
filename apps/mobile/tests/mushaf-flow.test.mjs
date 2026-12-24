@@ -12,15 +12,7 @@ import {
   groupFlowBlocks,
   lineAtPart,
   partAbove,
-  unbrokenWord,
 } from '../src/screens/mushaf-flow.ts';
-
-test('a word containing a space stays on one line (a word joiner follows the space)', () => {
-  const joiner = String.fromCharCode(0x2060);
-  // 2:3:3 in the IndoPak text: «وَ يُقِيۡمُوۡنَ».
-  assert.equal(unbrokenWord('وَ يُقِيۡمُوۡنَ'), `وَ ${joiner}يُقِيۡمُوۡنَ`);
-  assert.equal(unbrokenWord('ذٰلِكَ'), 'ذٰلِكَ');
-});
 
 const lesson = (surah) =>
   JSON.parse(

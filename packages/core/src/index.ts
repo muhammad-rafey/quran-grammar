@@ -123,6 +123,7 @@ export {
   quranAyahEndGap,
   quranAyahEndGapExtra,
   spaceQuranText,
+  unbrokenWord,
   quranForm,
   practiceOptionText,
   exampleQuranText,

@@ -153,6 +153,33 @@ test('grammar topic search finds real topics by Roman Urdu, Urdu and English', (
     ['فعل ماضی', 'فعلِ ماضی'],
   ];
   for (const [query, title] of cases) assert.equal(firstTopic(query), title, query);
+  // The words of a title in any order, with or without article, hamza and doubled letters, and
+  // short English or transliterated words before the many titles with the same consonants.
+  const words: ReadonlyArray<readonly [string, string]> = [
+    ['صفت موصوف', 'موصوف اور صفت'],
+    ['مبتدا خبر', 'جملۂ اسمیہ: مبتدا اور خبر'],
+    ['المبتدأ و الخبر', 'جملۂ اسمیہ: مبتدا اور خبر'],
+    ['جار مجرور', 'حرفِ جر اور جار و مجرور'],
+    ['جمع سالم', 'جمع مذکر سالم'],
+    ['مونث', 'جمع مؤنث سالم'],
+    ['استثناء', 'استثنا: إِلَّا اور غَيْرُ'],
+    ['تمیز', 'تمییز'],
+    ['توکید', 'تاکید (تابع)'],
+    ['المضارع', 'فعلِ مضارع'],
+    ['الحال', 'حال'],
+    ['oath', 'قسم اور جوابِ قسم'],
+    ['law', 'لَوْ: فرضی شرط'],
+    ['idh', 'إِذْ: گزرے وقت کا ظرف'],
+    ['lamma', 'لَمَّا: جب'],
+    ['relative pronoun', 'اسمِ موصول اور صلہ'],
+  ];
+  for (const [query, title] of words) assert.ok(topics(query).slice(0, 3).includes(title), query);
+  for (const query of ['oath', 'law', 'idh', 'lamma', 'relative pronoun', 'الحال'])
+    assert.equal(topics(query)[0], words.find(([text]) => text === query)![1], query);
+  assert.ok(topics('passive voice').includes('فعلِ مجہول اور نائبِ فاعل'));
+  // Words that every JavaScript object knows are ordinary words here.
+  for (const query of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf'])
+    assert.ok(Array.isArray(topics(query)), query);
   // ضمیر names several topics; all of them come first.
   for (const query of ['zameer', 'zamir', 'damir']) {
     const found = topics(query).slice(0, 6);

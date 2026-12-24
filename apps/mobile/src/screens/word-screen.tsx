@@ -19,6 +19,7 @@ import {
   quranText,
   quranWordGap,
   translationText,
+  unbrokenWord,
   type Rule,
   type StudyData,
   type Word,
@@ -37,7 +38,6 @@ import { cardStyle, lineEndSlack, quranWordSlack, row } from '@/theme/tokens';
 import { themed, useTheme } from '@/theme/theme';
 import { useTypography } from '@/theme/typography';
 import { wordTypeColors } from '@/theme/word-type';
-import { unbrokenWord } from './mushaf-flow';
 
 /** Words sharing a root shown before "Show all": a common root (اللہ) has ~290 in Al-Baqarah. */
 const relatedPreview = 24;

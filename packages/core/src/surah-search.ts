@@ -1,7 +1,8 @@
 import { surahCatalog, type SurahCatalogEntry } from './catalog';
+import { editDistance } from './edit-distance';
 import { formatCount } from './interface';
-import { romanQuery, romanTarget, scoreRoman, type RomanTarget } from './roman';
-import { normalizeText } from './search';
+import { latinWords, romanQuery, romanTarget, scoreRoman, type RomanTarget } from './roman';
+import { arabicWords, withoutArticle } from './search';
 import { surahSearchNames } from './surah-names';
 
 /** How a Surah matched, strongest first. */
@@ -32,21 +33,25 @@ const surahWords = new Set([
   'surah', 'sura', 'surat', 'surath', 'suratul', 'suratu', 'soorah', 'soora', 'soorat',
   'sooratul', 'chapter', 'سوره', 'سورت', 'سور',
 ]);
+/** Words that only announce a number: "ayah 3", "verse no. 3", «آیت نمبر ۳». */
+const ayahWords = new Set([
+  'ayah',
+  'ayahs',
+  'ayat',
+  'aya',
+  'ayaat',
+  'ayath',
+  'verse',
+  'verses',
+  'ايت',
+  'ايه',
+  'ايات',
+]);
+const numberWords = new Set([...ayahWords, 'no', 'number', 'نمبر', 'رقم']);
 /** The Arabic article in its transliterated and assimilated forms, and English "the". */
 const latinArticles = new Set([
   'al', 'el', 'ul', 'il', 'an', 'ar', 'as', 'at', 'ad', 'adh', 'ash', 'az', 'ath', 'the',
 ]);
-
-/** Lowercase Latin words without accents, apostrophes (ʿayn/hamza marks) or punctuation. */
-function latinWords(value: string): string[] {
-  return value
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[ʿʾ'’‘`´ʻʼ]/g, '')
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean);
-}
 
 /**
  * Folds common transliteration variants together: ee/i, e/a, o/u, q/k, y/i, a word-final h
@@ -62,20 +67,6 @@ function foldLatin(word: string): string {
     .replace(/y/g, 'i')
     .replace(/([aiu])h$/, '$1')
     .replace(/(.)\1+/g, '$1');
-}
-
-/**
- * Arabic and Urdu words in one spelling: the shared `normalizeText` (marks, alef forms, ya and
- * kaf) plus ta marbuta/ha (ة ۃ ہ ھ → ه), Urdu ے and hamza seats (ئ → ي, ؤ → و).
- */
-function arabicWords(value: string): string[] {
-  return normalizeText(value)
-    .replace(/[ةۃہھۂ]/g, 'ه')
-    .replace(/[ےۓئ]/g, 'ي')
-    .replace(/ؤ/g, 'و')
-    .replace(/ء/g, '')
-    .split(/[\s،؛؟۔.,:;!?'"()\-–]+/)
-    .filter(Boolean);
 }
 
 /** Latin query words without "Surah" and a leading article, for the Roman Urdu matcher. */
@@ -100,8 +91,7 @@ function forms(value: string, arabic: boolean): Forms {
   while (words.length > 1 && surahWords.has(words[0]!)) words.shift();
   let bareWords: string[];
   if (arabic) {
-    // ال on any word of 4+ letters (الم of "الم نشرح" and آل of "آل عمران" stay).
-    bareWords = words.map((word) => (word.length > 3 && word.startsWith('ال') ? word.slice(2) : word));
+    bareWords = words.map(withoutArticle);
   } else {
     bareWords = words.length > 1 && latinArticles.has(words[0]!) ? words.slice(1) : [...words];
     bareWords = bareWords.map(foldLatin);
@@ -149,32 +139,6 @@ function searchIndex() {
       ].filter((item) => item.full),
     };
   }));
-}
-
-/**
- * Optimal string alignment distance (Damerau-Levenshtein with adjacent transpositions), stopping
- * early once every path exceeds `max`.
- */
-export function editDistance(a: string, b: string, max = Number.POSITIVE_INFINITY): number {
-  if (Math.abs(a.length - b.length) > max) return max + 1;
-  let previous2: number[] = [];
-  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i += 1) {
-    const current = [i];
-    let rowMin = i;
-    for (let j = 1; j <= b.length; j += 1) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      let value = Math.min(previous[j]! + 1, current[j - 1]! + 1, previous[j - 1]! + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
-        value = Math.min(value, previous2[j - 2]! + 1);
-      current.push(value);
-      rowMin = Math.min(rowMin, value);
-    }
-    if (rowMin > max) return max + 1;
-    previous2 = previous;
-    previous = current;
-  }
-  return previous[b.length]!;
 }
 
 /** Typos allowed for a folded query: none below 4 letters, one from 4, two from 7. */
@@ -228,10 +192,30 @@ function validAyah(surah: SurahCatalogEntry, digits: string | undefined): number
 }
 
 const separators = '[\\s:.\\/,\\u060c\\-–]';
-/** "2", "2:255", "2 255", "2.255", "surah 2" (digits already ASCII). */
+/** "2", "2:255", "2 255", "2.255" (digits already ASCII). */
 const numberQuery = new RegExp(`^(\\d+)(?:\\s*${separators}\\s*(\\d*))?$`);
 /** "kahf 10", "bakra:255", "البقرة ٢٥٥". */
 const nameAyahQuery = new RegExp(`^(.*?)${separators}+(\\d{1,3})$`);
+const separated = new RegExp(`(${separators}+)`);
+
+const queryWords = (text: string) =>
+  arabicScript.test(text) ? arabicWords(text) : latinWords(text);
+
+/**
+ * A query without the words that only announce a number: "surah 2 ayah 255" is "2 255". "Ayah" at
+ * the end goes too, because its number is still being typed.
+ */
+function withoutNumberWords(text: string): string {
+  // Words and numbers are at the even places, what separates them is at the odd ones.
+  const parts = text.split(separated);
+  for (let place = parts.length - 1; place >= 0; place -= 1) {
+    const word = place % 2 ? '' : queryWords(parts[place]!).join(' ');
+    const next = parts[place + 2];
+    if (next ? numberWords.has(word) && /^\d/.test(next) : ayahWords.has(word) && place > 0)
+      parts.splice(place, 2);
+  }
+  return parts.join('').trim();
+}
 
 /**
  * Loose Surah search for the pickers: number, transliteration, common alternative spellings,
@@ -239,16 +223,20 @@ const nameAyahQuery = new RegExp(`^(.*?)${separators}+(\\d{1,3})$`);
  * ("al-", "an-", "ar-", "the"), "Surah" and Arabic/Urdu letter variants are ignored, and small
  * typos are tolerated. Results are ranked number > exact > prefix > word prefix > substring >
  * fuzzy, then fewer typos, the catalog's own name over an alias, and Surah order. A trailing
- * ayah number ("2:255", "kahf 10") is returned when it exists in that Surah.
+ * ayah number ("2:255", "kahf 10", "kahf ayah 10") is returned when it exists in that Surah.
  */
 export function searchSurahs(query: string): SurahSearchResult[] {
-  let text = formatCount(query, 'en').trim();
+  // A number may follow its word without a space: "surah2", «آیت۲۵۵».
+  let text = formatCount(query, 'en')
+    .replace(/([^\d\s:./,،\-–])(?=\d)/g, '$1 ')
+    .trim();
   if (!text) return surahCatalog.map((surah) => ({ surah }));
   // "Surah 2", "سورۃ ۲": drop the word before testing for a number.
   const lead = text.split(/\s+/, 1)[0]!;
-  const leadWords = arabicScript.test(lead) ? arabicWords(lead) : latinWords(lead);
+  const leadWords = queryWords(lead);
   if (leadWords.length === 1 && surahWords.has(leadWords[0]!) && text.length > lead.length)
     text = text.slice(lead.length).trim();
+  text = withoutNumberWords(text);
 
   const number = numberQuery.exec(text);
   if (number) {

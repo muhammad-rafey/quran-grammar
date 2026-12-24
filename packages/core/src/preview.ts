@@ -1,4 +1,5 @@
-import { quranText, spaceQuranText, type ReadingFont } from './fonts';
+import { quranText, runningText, spaceQuranText, type ReadingFont } from './fonts';
+import { joinIndoPak } from './grammar/resolve';
 import type { Ayah, StudyData, Word } from './types';
 
 const enoughWords = 4;
@@ -28,7 +29,8 @@ const goesOn = '\u00A0…';
 /** The start of an ayah in a Quran font. */
 export function quranSample(words: readonly Word[], font: ReadingFont, limit = 6): string {
   const start = words.slice(0, limit).map((word) => quranText(word, font));
-  const text = spaceQuranText(start.join(' '), font);
+  const joined = font.script === 'indopak' ? joinIndoPak(start) : start.join(' ');
+  const text = spaceQuranText(runningText(joined, font), font);
   return words.length > limit ? text + goesOn : text;
 }
 
