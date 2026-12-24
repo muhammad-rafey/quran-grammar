@@ -1,20 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import {
   defaultThemePreference,
   isThemePreference,
   type ThemePreference,
 } from '@quran-grammar/core';
+import { useSetting } from './use-setting';
 
 /** Also read by the inline script in index.html, which applies the theme before first paint. */
 const preferenceKey = 'quran-grammar.theme';
 
-function readPreference(): ThemePreference {
-  try {
-    const stored = localStorage.getItem(preferenceKey);
-    return isThemePreference(stored) ? stored : defaultThemePreference;
-  } catch {
-    return defaultThemePreference;
-  }
+const parse = (stored: string | null): ThemePreference =>
+  isThemePreference(stored) ? stored : defaultThemePreference;
+
+/** The bars of the browser take the theme-color of index.html whose `media` applies. */
+function colorBrowserBars(theme: ThemePreference) {
+  const bars = document.querySelectorAll('meta[name="theme-color"]');
+  (['light', 'dark'] as const).forEach((scheme, index) => {
+    const media =
+      theme === 'system'
+        ? `(prefers-color-scheme: ${scheme})`
+        : theme === scheme
+          ? 'all'
+          : 'not all';
+    bars[index]?.setAttribute('media', media);
+  });
 }
 
 /**
@@ -22,22 +31,12 @@ function readPreference(): ThemePreference {
  * to prefers-color-scheme, so an OS switch between light and dark applies without any script.
  */
 export function useTheme() {
-  const [theme, setTheme] = useState<ThemePreference>(readPreference);
-  const [saveError, setSaveError] = useState(false);
+  const { value: theme, change: changeTheme, saveError } = useSetting(preferenceKey, parse);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    colorBrowserBars(theme);
   }, [theme]);
-
-  const changeTheme = (next: ThemePreference) => {
-    setTheme(next);
-    try {
-      localStorage.setItem(preferenceKey, next);
-      setSaveError(false);
-    } catch {
-      setSaveError(true);
-    }
-  };
 
   return { theme, changeTheme, saveError };
 }

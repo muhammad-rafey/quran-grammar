@@ -1,10 +1,28 @@
-import { Pressable, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Platform, Pressable, View } from 'react-native';
+import { useNavigation, useRoute } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '@/components/app-icon';
+import { Text } from '@/components/text';
 import { useInterface } from '@/state/preferences-provider';
 import { backArrow } from '@/state/back-navigation';
+import { useTopInset } from '@/state/use-top-inset';
+import { raisedEdge } from '@/theme/raised-edge';
 import { lineEndSlack, radius, spacing } from '@/theme/tokens';
 import { themed, useTheme } from '@/theme/theme';
+
+/** iOS opens a page from the word sheet as another sheet, which begins below the status bar. */
+function useInSheet(): boolean {
+  const navigation = useNavigation();
+  const { key } = useRoute();
+  const [inSheet] = useState(() => {
+    if (Platform.OS !== 'ios') return false;
+    const routes = navigation.getState()?.routes ?? [];
+    const position = routes.findIndex((route) => route.key === key);
+    return routes.slice(0, position).some((route) => route.name === 'word/[id]');
+  });
+  return inSheet;
+}
 
 /**
  * The top bar of a pushed practice-flow screen (topic, quiz): a large Back button (arrow + label in
@@ -17,8 +35,22 @@ export function BackBar({ onBack, title }: { onBack: () => void; title?: string 
   const { colors } = useTheme();
   const styles = barStyles(colors);
   const insets = useSafeAreaInsets();
+  const topInset = useTopInset();
+  const inSheet = useInSheet();
   return (
-    <View style={[styles.bar, { paddingTop: insets.top }]}>
+    <View
+      style={[
+        styles.bar,
+        {
+          paddingTop: inSheet ? 0 : topInset,
+          // The bar reaches the edges of the screen, past the side margins from app/_layout.tsx.
+          marginLeft: -insets.left,
+          marginRight: -insets.right,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
+      ]}
+    >
       <View style={[controlRow, styles.content]}>
         <Pressable
           testID="back-button"
@@ -29,17 +61,19 @@ export function BackBar({ onBack, title }: { onBack: () => void; title?: string 
           style={({ pressed }) => [
             controlRow,
             styles.button,
-            pressed && { backgroundColor: colors.lime, borderBottomWidth: 1 },
+            raisedEdge(pressed, 3, { minHeight: 48 }),
+            pressed && { backgroundColor: colors.lime },
           ]}
         >
           <AppIcon name={backArrow(isUrdu)} size={22} />
-          <Text style={[labelText(17), styles.label]}>
+          <Text control style={[labelText(17), styles.label]}>
             {ui.back}
             {lineEndSlack}
           </Text>
         </Pressable>
         {title ? (
           <Text
+            control
             accessibilityRole="header"
             numberOfLines={1}
             style={[labelText(17), styles.title]}
@@ -71,13 +105,11 @@ const barStyles = themed(
       },
       button: {
         gap: spacing.sm,
-        minHeight: 48,
         minWidth: 48,
         paddingHorizontal: spacing.lg,
         justifyContent: 'center',
         borderRadius: radius.pill,
         borderWidth: 1,
-        borderBottomWidth: 3,
         borderColor: colors.edge,
         backgroundColor: colors.wash,
       },

@@ -23,6 +23,17 @@ const luminance = (page: Page, selector: string, property: 'color' | 'background
 const backgroundLuminance = (page: Page) => luminance(page, 'html', 'backgroundColor');
 const textLuminance = (page: Page, selector: string) => luminance(page, selector, 'color');
 
+/** The colour the browser gives its own bars. */
+const barColour = (page: Page) =>
+  page.evaluate(
+    () =>
+      [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].find(
+        (meta) => matchMedia(meta.media).matches,
+      )?.content,
+  );
+const lightBars = '#f7f8ef';
+const darkBars = '#0f1713';
+
 async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   return page.getByRole('group', { name: 'Theme', exact: true });
@@ -36,6 +47,7 @@ test('Dark applies the dark palette, persists across reloads and is applied befo
   await expect(page.locator('.quran-word').first()).toBeVisible({ timeout: 20_000 });
   await expect(root(page)).toHaveAttribute('data-theme', 'system');
   expect(await backgroundLuminance(page)).toBeGreaterThan(0.8);
+  expect(await barColour(page)).toBe(lightBars);
 
   const theme = await openSettings(page);
   await expect(theme.getByRole('button')).toHaveText(['System', 'Light', 'Dark']);
@@ -44,7 +56,10 @@ test('Dark applies the dark palette, persists across reloads and is applied befo
   await expect(theme.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
   await expect(root(page)).toHaveAttribute('data-theme', 'dark');
   expect(await backgroundLuminance(page)).toBeLessThan(0.02);
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(
+    'dark',
+  );
+  expect(await barColour(page)).toBe(darkBars);
   expect(await page.evaluate(() => localStorage.getItem('quran-grammar.theme'))).toBe('dark');
 
   // The inline script in index.html sets the theme before the app (and its CSS) runs.
@@ -55,6 +70,7 @@ test('Dark applies the dark palette, persists across reloads and is applied befo
     );
   });
   await page.reload();
+  await page.getByRole('button', { name: 'Study', exact: true }).click();
   await expect(page.locator('.quran-word').first()).toBeVisible({ timeout: 20_000 });
   expect(await page.evaluate(() => (window as unknown as { themeAtLoad: string }).themeAtLoad)).toBe('dark');
   await expect(root(page)).toHaveAttribute('data-theme', 'dark');
@@ -68,6 +84,7 @@ test('Dark applies the dark palette, persists across reloads and is applied befo
   await again.getByRole('button', { name: 'Light' }).click();
   await expect(root(page)).toHaveAttribute('data-theme', 'light');
   expect(await backgroundLuminance(page)).toBeGreaterThan(0.8);
+  expect(await barColour(page)).toBe(lightBars);
 });
 
 test('System follows the emulated prefers-color-scheme, including live changes', async ({ page }) => {
@@ -76,13 +93,15 @@ test('System follows the emulated prefers-color-scheme, including live changes',
   await expect(page.locator('.quran-word').first()).toBeVisible({ timeout: 20_000 });
   await expect(root(page)).toHaveAttribute('data-theme', 'system');
   expect(await backgroundLuminance(page)).toBeLessThan(0.02);
+  expect(await barColour(page)).toBe(darkBars);
   await page.emulateMedia({ colorScheme: 'light' });
   expect(await backgroundLuminance(page)).toBeGreaterThan(0.8);
+  expect(await barColour(page)).toBe(lightBars);
 
   // Theme labels follow the interface language.
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'اردو', exact: true }).click();
+  await page.locator('.settings-view').getByRole('button', { name: 'اردو', exact: true }).click();
   const theme = page.getByRole('group', { name: 'تھیم', exact: true });
   await expect(theme.getByRole('button')).toHaveText(['سسٹم', 'ہلکا', 'گہرا']);
   await theme.getByRole('button', { name: 'ہلکا' }).click();

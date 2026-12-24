@@ -1,13 +1,25 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { ChevronDown, Search, X } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { formatCount, getUiStrings, type UiLanguage } from '@quran-grammar/core';
+import { useKeptPlace } from '../use-kept-place';
+import { clickedBeside, openModal } from './modal';
+import { PickerHeader, prefersSearchFocus } from './picker-dialog';
+import { SearchField } from './search-field';
 
-/** Reduces typed ASCII, Urdu (۰-۹) and Arabic-Indic (٠-٩) digits to an ASCII digit string. */
-export function normalizeAyahQuery(value: string) {
-  return formatCount(value, 'en').replace(/[^0-9]/g, '');
-}
+/**
+ * The ASCII digits of a typed number; Urdu (۰-۹) and Arabic-Indic (٠-٩) digits are accepted. Of
+ * "2:255" it is the ayah. No Surah has more than 286: three digits are enough for one that this
+ * Surah does not have, which gets an answer.
+ */
+const typedDigits = (value: string) =>
+  formatCount(value, 'en')
+    .replace(/^.*[:.]/, '')
+    .replace(/[^0-9]/g, '')
+    .replace(/^0+/, '')
+    .slice(0, 3);
 
-const popoverWidth = 360;
+const popoverWidth = 376;
+const popoverHeight = 480;
 const viewportGutter = 16;
 
 /**
@@ -31,17 +43,15 @@ export function AyahPicker({
   const direction = language === 'ur' ? 'rtl' : 'ltr';
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  const [digits, setDigits] = useState('');
   const [focusTarget, setFocusTarget] = useState(current);
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
-  const digits = normalizeAyahQuery(query);
-  // Any typed text filters; text without digits matches nothing rather than everything.
-  const shown = query.trim()
-    ? ayahs.filter((number) => digits && String(number).startsWith(digits))
-    : ayahs;
+  // "1" gives 1, 10-19 and 100-199.
+  const shown = ayahs.filter((number) => String(number).startsWith(digits));
+  const exact = ayahs.includes(Number(digits)) ? Number(digits) : undefined;
   const rovingTarget = shown.includes(focusTarget)
     ? focusTarget
     : shown.includes(current)
@@ -54,11 +64,12 @@ export function AyahPicker({
     const anchor = trigger.current;
     if (!element || !anchor) return;
     const rect = anchor.getBoundingClientRect();
-    const width = Math.min(popoverWidth, innerWidth - viewportGutter * 2);
+    const { clientWidth } = document.documentElement;
+    const width = Math.min(popoverWidth, clientWidth - viewportGutter * 2);
     const preferred = direction === 'rtl' ? rect.left : rect.right - width;
     const left = Math.min(
       Math.max(preferred, viewportGutter),
-      innerWidth - viewportGutter - width,
+      clientWidth - viewportGutter - width,
     );
     const below = innerHeight - rect.bottom - viewportGutter - 8;
     const above = rect.top - viewportGutter - 8;
@@ -68,33 +79,44 @@ export function AyahPicker({
     if (below >= 320 || below >= above) {
       style.setProperty('--ayah-picker-top', `${rect.bottom + 8}px`);
       style.setProperty('--ayah-picker-bottom', 'auto');
-      style.setProperty('--ayah-picker-max-height', `${Math.min(460, below)}px`);
+      style.setProperty('--ayah-picker-max-height', `${Math.min(popoverHeight, below)}px`);
     } else {
       style.setProperty('--ayah-picker-top', 'auto');
       style.setProperty('--ayah-picker-bottom', `${innerHeight - rect.top + 8}px`);
-      style.setProperty('--ayah-picker-max-height', `${Math.min(460, above)}px`);
+      style.setProperty('--ayah-picker-max-height', `${Math.min(popoverHeight, above)}px`);
     }
   };
 
   useLayoutEffect(() => {
     if (!open || !dialog.current) return;
     const element = dialog.current;
-    const oldOverflow = document.body.style.overflow;
     place();
-    element.showModal();
-    document.body.style.overflow = 'hidden';
-    search.current?.focus();
+    element.style.height = '';
+    const close = openModal(element);
+    // The height it opens with stays, or the search field could move while typing empties the grid.
+    element.style.height = `${element.offsetHeight}px`;
+    let width = innerWidth;
+    const resize = () => {
+      place();
+      // Not for the keyboard on the screen, which changes only the height.
+      if (innerWidth === width) return;
+      width = innerWidth;
+      element.style.height = '';
+      element.style.height = `${element.offsetHeight}px`;
+    };
+    if (prefersSearchFocus()) search.current?.focus();
     grid.current
       ?.querySelector<HTMLButtonElement>('[aria-current="true"]')
       ?.scrollIntoView({ block: 'center', inline: 'nearest' });
-    addEventListener('resize', place);
+    addEventListener('resize', resize);
     return () => {
-      removeEventListener('resize', place);
-      element.close();
-      document.body.style.overflow = oldOverflow;
+      removeEventListener('resize', resize);
+      close();
       trigger.current?.focus({ preventScroll: true });
     };
   }, [open, direction]);
+
+  useKeptPlace(grid, { sheet: '.ayah-picker', parts: 'button', open });
 
   // Close if the study unloads (e.g. a collection change) while the picker is open.
   useEffect(() => {
@@ -116,12 +138,14 @@ export function AyahPicker({
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      const exact = Number(digits);
-      if (digits && ayahs.includes(exact)) choose(exact);
-      else if (shown.length === 1) choose(shown[0]);
+      if (exact !== undefined) choose(exact);
     } else if (event.key === 'ArrowDown' && shown.length) {
       event.preventDefault();
       focusNumber(rovingTarget);
+    } else if (event.key === 'Escape' && digits) {
+      // Escape clears the number first; a second Escape closes the dialog.
+      event.preventDefault();
+      setDigits('');
     }
   };
 
@@ -158,21 +182,22 @@ export function AyahPicker({
         ref={trigger}
         type="button"
         className="ayah-selector selector-chip"
-        aria-label={ui.selectAyah}
-        aria-describedby={`${id}-value`}
+        aria-label={`${ui.selectAyah}${ui.comma}${ui.ayah} ${formatCount(current, language)}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         data-ayah={current}
         disabled={disabled}
         onClick={() => {
-          setQuery('');
+          setDigits('');
           setFocusTarget(current);
           setOpen(true);
         }}
       >
-        <small>{ui.ayah}</small>
-        <strong id={`${id}-value`}>{formatCount(current, language)}</strong>
-        <ChevronDown size={17} aria-hidden="true" />
+        <span className="selector-copy">
+          <small>{ui.ayah}</small>
+          <strong>{formatCount(current, language)}</strong>
+        </span>
+        <ChevronDown size={18} aria-hidden="true" />
       </button>
       <dialog
         ref={dialog}
@@ -186,39 +211,40 @@ export function AyahPicker({
         }}
         onClose={() => setOpen(false)}
         onClick={(event) => {
-          if (event.target === event.currentTarget) setOpen(false);
+          if (clickedBeside(event)) setOpen(false);
         }}
       >
         {open && (
           <div className="ayah-picker-shell">
-            <header className="ayah-picker-header">
-              <h2 id={`${id}-title`}>{ui.selectAyah}</h2>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={ui.close}
-                onClick={() => setOpen(false)}
-              >
-                <X size={20} />
-              </button>
-            </header>
-            <label className="topic-search ayah-search">
-              <Search size={18} aria-hidden="true" />
-              <input
-                ref={search}
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                enterKeyHint="go"
-                aria-label={ui.searchAyah}
-                placeholder={ui.searchAyah}
-                aria-controls={`${id}-grid`}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={onSearchKey}
-              />
-            </label>
-            {shown.length ? (
+            <PickerHeader
+              titleId={`${id}-title`}
+              title={ui.selectAyah}
+              language={language}
+              onClose={() => setOpen(false)}
+            />
+            <SearchField
+              input={search}
+              type="text"
+              inputMode="numeric"
+              enterKeyHint="go"
+              language={language}
+              label={ui.searchAyah}
+              placeholder={ui.searchAyah}
+              aria-controls={shown.length ? `${id}-grid` : undefined}
+              value={formatCount(digits, language)}
+              onChange={(value) => {
+                setDigits(typedDigits(value));
+                grid.current?.scrollTo({ top: 0 });
+              }}
+              onKeyDown={onSearchKey}
+            />
+            <p className={shown.length ? 'sr-only' : 'ayah-no-match'} role="status">
+              {!shown.length
+                ? ui.noAyahMatch
+                : digits &&
+                  `${formatCount(shown.length, language)} ${shown.length === 1 ? ui.match : ui.matches}`}
+            </p>
+            {shown.length > 0 && (
               <div
                 ref={grid}
                 id={`${id}-grid`}
@@ -232,6 +258,8 @@ export function AyahPicker({
                     type="button"
                     key={number}
                     data-ayah={number}
+                    className={number === exact ? 'exact' : undefined}
+                    aria-label={`${ui.ayah} ${formatCount(number, language)}`}
                     aria-current={number === current ? 'true' : undefined}
                     tabIndex={number === rovingTarget ? 0 : -1}
                     onFocus={() => setFocusTarget(number)}
@@ -241,10 +269,6 @@ export function AyahPicker({
                   </button>
                 ))}
               </div>
-            ) : (
-              <p className="ayah-no-match" role="status">
-                {ui.noAyahMatch}
-              </p>
             )}
           </div>
         )}

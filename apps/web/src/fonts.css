@@ -3,6 +3,7 @@
  * `family`. Files and license texts are in public/fonts (identical to apps/mobile/assets/fonts, except
  * a registry `webFile`).
  * A face is downloaded only when text uses it, so unselected fonts cost nothing.
+ * The Urdu fonts leave out their Latin letters, which have serifs: the interface font draws them.
  */
 @font-face {
   font-family: 'AmiriQuran';
@@ -18,24 +19,43 @@
   font-family: 'ScheherazadeNew';
   src: url('/fonts/scheherazade-new.ttf') format('truetype');
   font-display: swap;
+  unicode-range: U+0-40, U+5B-60, U+7B-BF, U+250-1DFF, U+1F00-10FFFF;
 }
 @font-face {
   font-family: 'Naskh';
   src: url('/fonts/naskh.ttf') format('truetype');
   font-display: swap;
+  unicode-range: U+0-40, U+5B-60, U+7B-BF, U+250-1DFF, U+1F00-10FFFF;
 }
 @font-face {
   font-family: 'Nastaliq';
   src: url('/fonts/nastaliq.ttf') format('truetype');
   font-display: swap;
+  unicode-range: U+0-40, U+5B-60, U+7B-BF, U+250-1DFF, U+1F00-10FFFF;
 }
+/*
+ * Chrome applies this font's kerning across spaces, and words nearly touch (`tightSpaces` in core
+ * fonts.ts). So the space comes from another file. Browsers take the line metrics from the face
+ * with the space: it has those of the font itself.
+ */
 @font-face {
   font-family: 'JameelNooriNastaleeq';
   src: url('/fonts/jameel-noori-nastaleeq.woff2') format('woff2');
   font-display: swap;
+  unicode-range: U+0-1F, U+21-40, U+5B-60, U+7B-9F, U+A1-BF, U+250-1DFF, U+1F00-10FFFF;
+}
+@font-face {
+  font-family: 'JameelNooriNastaleeq';
+  src: url('/fonts/naskh.ttf') format('truetype');
+  font-display: swap;
+  unicode-range: U+20, U+A0;
+  ascent-override: 125.5%;
+  descent-override: 43.9%;
+  line-gap-override: 0%;
 }
 @font-face {
   font-family: 'Lateef';
   src: url('/fonts/lateef.ttf') format('truetype');
   font-display: swap;
+  unicode-range: U+0-40, U+5B-60, U+7B-BF, U+250-1DFF, U+1F00-10FFFF;
 }

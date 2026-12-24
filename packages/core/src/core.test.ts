@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { formatCount, getUiStrings, isUiLanguage } from './interface';
+import { formatCount, formatPercent, getUiStrings, isUiLanguage } from './interface';
+import { previewAyah, quranSample, textSample } from './preview';
 import { contrastRatio, isThemePreference, resolveColorScheme, themePreferences } from './theme';
 import type { StudyData } from './types';
 import { defaultTranslationId, translationEditions, translationIds, translationText } from './translations';
@@ -21,6 +22,11 @@ import {
   getJuzForAyah,
   getJuzStartAyah,
   partialSurahLastAyah,
+  avoidMissing,
+  readingFonts,
+  resolveFont,
+  spellKia,
+  splitAtMissing,
 } from './index';
 
 const lastTen = [105, 106, 107, 108, 109, 110, 111, 112, 113, 114];
@@ -303,6 +309,65 @@ test('every ayah has the six Quran.com translations in catalog order and no tafs
     getStudy(1)!.ayahs[0].translations.jalandhari,
   );
   assert.equal(translationText(undefined, 'maududi'), '');
+});
+
+test('Settings previews an ayah with several words where the chapter has one', () => {
+  const preview = (surah: number) => {
+    const shown = previewAyah(getStudy(surah))!;
+    assert.ok(shown.words.every((word) => word.ayah === shown.ayah.number));
+    return [shown.ayah.number, shown.words.length];
+  };
+  assert.deepEqual(preview(1), [1, 4]);
+  assert.deepEqual(preview(2), [2, 7]); // not «الٓمٓ»
+  assert.equal(previewAyah(null), null);
+  for (const { surah } of studies) assert.ok(preview(surah.number)[1] >= 3, String(surah.number));
+});
+
+test('samples of the texts in Settings end after a whole word', () => {
+  const [uthmani, indoPak] = [
+    resolveFont('quran', null),
+    resolveFont('quran', 'al-qalam-quran-majeed'),
+  ];
+  const { ayah, words } = previewAyah(getStudy(2))!;
+  assert.equal(
+    quranSample(words, uthmani),
+    `${words
+      .slice(0, 6)
+      .map((word) => word.arabic)
+      .join(' ')}\u00A0…`,
+  );
+  assert.equal(quranSample(words, uthmani, 7), words.map((word) => word.arabic).join(' '));
+  // Al Qalam has the text of the IndoPak Mushaf.
+  assert.ok(quranSample(words, indoPak).startsWith(words[0].arabicIndoPak!));
+  for (const id of translationIds) {
+    const text = translationText(ayah.translations, id);
+    const sample = textSample(text, 5);
+    assert.ok(sample.endsWith('\u00A0…') && text.startsWith(`${sample.slice(0, -2)} `), id);
+  }
+  assert.equal(textSample('شروع الله کا نام لے کر'), 'شروع الله کا نام لے کر');
+  assert.equal(textSample(''), '');
+});
+
+test('translations are shown in the usual encoding, without stray typesetting characters', () => {
+  const shown = (id: string, surah: number, ayah: number) =>
+    translationText(getStudy(surah)!.ayahs[ayah - 1].translations, id);
+  // Old presentation forms become the same letters; no words are joined.
+  assert.match(shown('junagarhi', 1, 1), /رحم والا ہے/);
+  assert.match(shown('junagarhi', 2, 33), /﴿علیہ السلام﴾.*ظاہر/);
+  // The private-use character in «کہا … کیا» is dropped, also where it alone parted the words.
+  assert.match(shown('wahiduddin-khan', 2, 30), /فرشتوں نے کہا کیا تو/);
+  assert.match(shown('wahiduddin-khan', 2, 260), /اللہ نے کہا کیا تم/);
+  let changed = 0;
+  for (const study of studies)
+    for (const { translations } of study.ayahs)
+      for (const [id, stored] of Object.entries(translations)) {
+        const text = translationText(translations, id);
+        assert.ok(!/[\uE000-\uF8FF\uFB50-\uFBFF\uFE80-\uFEFC]/.test(text));
+        // Everything else stays as stored, ﷺ included.
+        if (/[\uE000-\uF8FF\uFB50-\uFBFF\uFE80-\uFEFC]/.test(stored)) changed += 1;
+        else assert.equal(text, stored);
+      }
+  assert.equal(changed, 1667 + 21);
 });
 
 test('every word carries Quran.com IndoPak text and a Quran.com meaning except recorded gaps', () => {
@@ -739,6 +804,14 @@ test('interface number formatting is independent of platform and input digit scr
   assert.equal(formatCount('1:۵:٢', 'ur'), '۱:۵:۲');
   assert.equal(formatCount('0 / 29', 'ur'), '۰ / ۲۹');
   assert.equal(formatCount('۰ / ۲۹', 'en'), '0 / 29');
+  // Thousands are separated in numbers, never in text (versions, digits being typed).
+  assert.equal(formatCount(6116, 'en'), '6,116');
+  assert.equal(formatCount(6116, 'ur'), '۶٬۱۱۶');
+  assert.equal(formatCount(1234567, 'en'), '1,234,567');
+  assert.equal(formatCount(999, 'en'), '999');
+  assert.equal(formatCount('6116', 'en'), '6116');
+  assert.equal(formatPercent(115, 'en'), '115%');
+  assert.equal(formatPercent(115, 'ur'), '\u061C۱۱۵٪');
   assert.equal(formatCount(-2.5, 'ur'), '-۲.۵');
   assert.equal(formatCount('', 'en'), '');
 });
@@ -874,6 +947,15 @@ test('downloaded data validation rejects malformed nested fields and broken rela
       value.verbForms['1:1:1'] = value.verbForms['1:5:4'];
     },
     (value) => {
+      value.verbForms['1:5:99'] = value.verbForms['1:5:4'];
+    },
+    (value) => {
+      value.roots['غ غ غ'] = value.roots['ع و ن'];
+    },
+    (value) => {
+      value.ayahs[0].phrases[0].wordIds = ['1:1:99'];
+    },
+    (value) => {
       value.verbForms['1:5:4'].past = [];
     },
     (value) => {
@@ -926,4 +1008,43 @@ test('downloaded data validation rejects malformed nested fields and broken rela
   const withIndoPak = structuredClone(fatihahStudy) as { words: { arabicIndoPak?: string }[] };
   withIndoPak.words[0]!.arabicIndoPak = 'بِسۡمِ';
   assert.equal(isStudyData(withIndoPak), true);
+});
+
+test('spells «کیا» with a joiner only where a font would use its ready-made shape', () => {
+  assert.equal(spellKia('کیا؟ لڑکیاں'), 'کی\u200Dا؟ لڑکی\u200Dاں');
+  for (const same of ['نیکیاں', 'گیا', 'کی کتاب', 'کہا', '']) assert.equal(spellKia(same), same);
+});
+
+const [nastaliq, jameel] = ['noto-nastaliq', 'jameel-noori-nastaleeq'].map(
+  (id) => readingFonts.find((font) => font.id === id)!.missing!,
+) as [string, string];
+
+test('writes a text in letters that the font can draw', () => {
+  assert.equal(avoidMissing('ٱلرَّحْمَـٰنِ هَـٰذَا', jameel), 'ٱلرَّحْمَٰنِ هَٰذَا');
+  assert.equal(avoidMissing('ڈراو\u0654 صلہ\u0654', jameel), 'ڈرا\u0624 صل\u06C2');
+  for (const same of ['ٱلْـَٔاخِرَةِ', 'بِـ', 'رحمٰن', '']) assert.equal(avoidMissing(same, jameel), same);
+  assert.equal(avoidMissing('هَـٰذَا و\u0654', nastaliq), 'هَـٰذَا و\u0654');
+});
+
+test('splits a text at the signs its font cannot draw and keeps its letters joined', () => {
+  const j = '\u200D';
+  const cases: [string, string, string[]][] = [
+    // Inside a joined group: a joiner on both sides of the sign.
+    ['قَوْمًۭا', nastaliq, [`قَوْمً${j}`, 'ۭ', `${j}ا`]],
+    ['أَنۢبَآءِ', nastaliq, [`أَن${j}`, 'ۢ', `${j}بَآءِ`]],
+    // At the end of a group or a word: none.
+    ['سُجَّدًۭا', nastaliq, ['سُجَّدً', 'ۭ', 'ا']],
+    ['مِنۢ بَعْدِ', nastaliq, ['مِن', 'ۢ', ' بَعْدِ']],
+    ['عَلِيمٌۢ', nastaliq, ['عَلِيمٌ', 'ۢ', '']],
+    ['قَالُوا۟ لَهُۥ', nastaliq, ['قَالُوا', '۟', ' لَهُۥ']],
+    // A letter the font lacks takes its own signs along.
+    ['بِٱللَّهِ', jameel, [`بِ${j}`, `${j}ٱ`, 'للَّهِ']],
+    ['شَيْـًۭٔا', jameel, [`شَيْ${j}`, `${j}ـًۭٔ${j}`, `${j}ا`]],
+    ['آسان اردو', jameel, ['آسان اردو']],
+    ['', jameel, ['']],
+  ];
+  for (const [text, missing, pieces] of cases) {
+    assert.deepEqual(splitAtMissing(text, missing), pieces, text);
+    assert.equal(splitAtMissing(text, missing).join('').replaceAll(j, ''), text);
+  }
 });

@@ -1,5 +1,15 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Check, ChevronDown, Layers3, Search, X } from 'lucide-react';
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
+import { flushSync } from 'react-dom';
+import { Check, ChevronDown } from 'lucide-react';
 import {
   formatCount,
   getJuzForAyah,
@@ -12,19 +22,12 @@ import {
   type SurahCatalogEntry,
   type UiLanguage,
 } from '@quran-grammar/core';
+import { calmScroll } from '../hold-in-place';
+import { clickedBeside, openModal, scrollerOf } from './modal';
+import { PickerHeader, prefersSearchFocus } from './picker-dialog';
+import { SearchField } from './search-field';
 
 export type CollectionMode = 'surah' | 'juz';
-
-/** Text direction of the typed query: Latin reads left to right even in the Urdu interface. */
-function queryDirection(query: string, fallback: 'ltr' | 'rtl') {
-  const first = /[a-zÀ-ɏ]|[؀-ۿ]/i.exec(query)?.[0];
-  return !first ? fallback : /[؀-ۿ]/.test(first) ? 'rtl' : 'ltr';
-}
-
-/** Typing on a touch screen opens the keyboard over the list, so only fine pointers autofocus. */
-function prefersSearchFocus() {
-  return typeof matchMedia !== 'function' || !matchMedia('(pointer: coarse)').matches;
-}
 
 function SurahRow({
   surah,
@@ -40,14 +43,15 @@ function SurahRow({
   current: boolean;
   /** The row Enter in the search field opens. */
   suggested: boolean;
-  /** Replaces the ayah count, e.g. the ayah range inside a juz. */
+  /** Replaces the ayah count: the ayah range inside a juz. */
   detail?: string;
   jumpAyah?: number;
   onChoose: () => void;
 }) {
   const ui = getUiStrings(language);
   const urdu = language === 'ur';
-  const count = `${formatCount(surah.ayahCount, language)} ${ui.ayahs}`;
+  // A no-break space: a long subtitle wraps before the count, not inside it.
+  const count = `${formatCount(surah.ayahCount, language)}\u00a0${ui.ayahs}`;
   return (
     <button
       type="button"
@@ -60,37 +64,36 @@ function SurahRow({
       <span className="catalog-entry-copy">
         {urdu ? (
           <>
-            <strong lang="ar" dir="rtl">
+            <strong lang="ar" translate="no" dir="rtl">
               {surah.nameArabic}
             </strong>
             <small>
               <bdi lang="en" dir="ltr">
                 {surah.nameEnglish}
               </bdi>
-              {' · '}
-              {detail ?? count}
+              <span>{ui.separator}</span>
+              <span className="ayah-range">{detail ?? count}</span>
             </small>
           </>
         ) : (
           <>
             <strong lang="en">{surah.nameEnglish}</strong>
             <small>
-              {surah.meaningEnglish} · {detail ?? count}
+              <span>{`${surah.meaningEnglish}${ui.separator}`}</span>
+              <span className="ayah-range">{detail ?? count}</span>
             </small>
           </>
         )}
       </span>
       {!urdu && (
-        <span className="catalog-arabic" lang="ar" dir="rtl">
+        <span className="catalog-arabic" lang="ar" translate="no" dir="rtl">
           {surah.nameArabic}
         </span>
       )}
       {jumpAyah !== undefined && (
-        <span className="catalog-jump">
-          {ui.ayah} {formatCount(jumpAyah, language)}
-        </span>
+        <span className="catalog-jump">{`${ui.ayah} ${formatCount(jumpAyah, language)}`}</span>
       )}
-      {current && <Check size={20} aria-hidden="true" />}
+      {current && <Check size={18} aria-hidden="true" />}
     </button>
   );
 }
@@ -114,50 +117,40 @@ export function CollectionPicker({
   const id = useId();
   const [open, setOpen] = useState(false);
   const [browseMode, setBrowseMode] = useState<CollectionMode>(mode);
-  const [browseJuz, setBrowseJuz] = useState<number | null>(null);
+  // The juz whose chapters are listed below it.
+  const [openJuz, setOpenJuz] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const currentJuz =
     getJuzForAyah(surahNumber, ayahNumber) ??
     juzCatalog.find((juz) => juz.surahNumbers.includes(surahNumber));
+  const chosen =
+    mode === 'surah' ? ui.surah : `${ui.juz} ${formatCount(currentJuz?.number || 1, language)}`;
   const results = useMemo(() => searchSurahs(query), [query]);
   const searching = query.trim() !== '';
-  const shownJuz = juzCatalog.find((juz) => juz.number === browseJuz);
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
-  const subheading = useRef<HTMLHeadingElement>(null);
-  const returnJuzFocus = useRef<number | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
+  const browse = (value: CollectionMode) => {
+    setBrowseMode(value);
+    setOpenJuz(currentJuz?.number ?? null);
+    setQuery('');
+  };
+  useLayoutEffect(() => {
     if (!open || !dialog.current) return;
-    const element = dialog.current;
-    const oldOverflow = document.body.style.overflow;
-    element.showModal();
-    document.body.style.overflow = 'hidden';
+    const close = openModal(dialog.current);
     return () => {
-      element.close();
-      document.body.style.overflow = oldOverflow;
+      close();
       trigger.current?.focus({ preventScroll: true });
     };
   }, [open]);
-  // On opening a list, show the current chapter (or juz) and, with a fine pointer, focus search.
+  // A list opens at the current chapter or juz, with one row above it.
   useEffect(() => {
-    if (!open || browseJuz !== null) return;
-    list.current
-      ?.querySelector('[aria-current="true"]')
-      ?.scrollIntoView({ block: 'center', inline: 'nearest' });
+    if (!open) return;
+    const row = list.current?.querySelector('[aria-expanded="true"], [aria-current="true"]');
+    (row?.previousElementSibling ?? row)?.scrollIntoView({ block: 'start', inline: 'nearest' });
     if (browseMode === 'surah' && prefersSearchFocus()) search.current?.focus();
-  }, [open, browseMode, browseJuz]);
-  useEffect(() => {
-    if (!open || browseMode !== 'juz') return;
-    if (browseJuz !== null) subheading.current?.focus();
-    else if (returnJuzFocus.current !== null) {
-      dialog.current
-        ?.querySelector<HTMLButtonElement>(`[data-juz="${returnJuzFocus.current}"]`)
-        ?.focus();
-      returnJuzFocus.current = null;
-    }
-  }, [open, browseMode, browseJuz]);
+  }, [open, browseMode]);
   const select = (number: number, startAyah = 1) => {
     onSelect(browseMode, number, startAyah);
     setOpen(false);
@@ -166,9 +159,20 @@ export function CollectionPicker({
     setQuery(value);
     list.current?.scrollTo({ top: 0 });
   };
-  const clearQuery = () => {
-    changeQuery('');
-    search.current?.focus();
+  /** The chosen row stays where it is, also when a longer group above it closes. */
+  const toggleJuz = (number: number, row: HTMLElement) => {
+    const element = scrollerOf(list.current!, 'dialog');
+    const { top } = row.getBoundingClientRect();
+    const opens = openJuz !== number;
+    flushSync(() => setOpenJuz(opens ? number : null));
+    element.scrollTop += row.getBoundingClientRect().top - top;
+    if (!opens) return;
+    // It only moves up as far as its first chapters need to be seen.
+    const area = element.getBoundingClientRect();
+    const place = row.getBoundingClientRect();
+    const seen = Math.min(row.nextElementSibling!.clientHeight, 3 * place.height);
+    const hidden = Math.min(place.bottom + seen - area.bottom, place.top - area.top);
+    if (hidden > 0) element.scrollBy({ top: hidden, behavior: calmScroll() });
   };
 
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -178,7 +182,10 @@ export function CollectionPicker({
       if (first) select(first.surah.number, first.ayah ?? 1);
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
-      list.current?.querySelector<HTMLButtonElement>('button')?.focus();
+      // The list opens at the current chapter; the best match of a search is the first row.
+      list.current
+        ?.querySelector<HTMLButtonElement>(searching ? 'button' : '[aria-current="true"]')
+        ?.focus();
     } else if (event.key === 'Escape' && query) {
       // Escape clears the search first; a second Escape closes the dialog.
       event.preventDefault();
@@ -216,7 +223,7 @@ export function CollectionPicker({
 
   const juzSummary = (surahNumbers: readonly number[]) => {
     const names = surahNumbers.map((number) => getSurahTitle(number, language));
-    return names.length > 2 ? `${names[0]} – ${names.at(-1)}` : names.join(' · ');
+    return names.length > 2 ? `${names[0]} – ${names.at(-1)}` : names.join(ui.separator);
   };
 
   return (
@@ -226,27 +233,18 @@ export function CollectionPicker({
         type="button"
         className="collection-trigger selector-chip"
         aria-haspopup="dialog"
-        aria-label={mode === 'surah' ? ui.selectSurah : ui.selectJuz}
+        aria-expanded={open}
+        aria-label={`${mode === 'surah' ? ui.selectSurah : ui.selectJuz}${ui.comma}${chosen} ${getSurahTitle(surahNumber, language)}`}
         onClick={() => {
-          returnJuzFocus.current = null;
-          setBrowseMode(mode);
-          setBrowseJuz(null);
-          setQuery('');
+          browse(mode);
           setOpen(true);
         }}
       >
-        <span className="selector-symbol">
-          <Layers3 size={21} />
-        </span>
         <span className="selector-copy">
-          <small>
-            {mode === 'surah'
-              ? ui.surah
-              : `${ui.juz} ${formatCount(currentJuz?.number || 1, language)}`}
-          </small>
+          <small>{chosen}</small>
           <strong>{getSurahTitle(surahNumber, language)}</strong>
         </span>
-        <ChevronDown size={17} />
+        <ChevronDown size={18} aria-hidden="true" />
       </button>
       <dialog
         ref={dialog}
@@ -257,38 +255,29 @@ export function CollectionPicker({
         onCancel={(event) => {
           if (browseMode === 'surah' && query) {
             event.preventDefault();
-            clearQuery();
+            changeQuery('');
+            search.current?.focus();
           } else setOpen(false);
         }}
         onClose={() => setOpen(false)}
         onClick={(event) => {
-          if (event.target === event.currentTarget) setOpen(false);
+          if (clickedBeside(event)) setOpen(false);
         }}
       >
         <div className="catalog-shell">
-          <header className="catalog-header">
-            <h2 id="catalog-title">{browseMode === 'surah' ? ui.selectSurah : ui.selectJuz}</h2>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={ui.close}
-              onClick={() => setOpen(false)}
-            >
-              <X size={21} />
-            </button>
-          </header>
+          <PickerHeader
+            titleId="catalog-title"
+            title={browseMode === 'surah' ? ui.selectSurah : ui.selectJuz}
+            language={language}
+            onClose={() => setOpen(false)}
+          />
           <div className="catalog-modes" role="group" aria-label={`${ui.surah} / ${ui.juz}`}>
             {(['surah', 'juz'] as const).map((value) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={browseMode === value}
-                onClick={() => {
-                  returnJuzFocus.current = null;
-                  setBrowseMode(value);
-                  setBrowseJuz(null);
-                  setQuery('');
-                }}
+                onClick={() => browse(value)}
               >
                 {value === 'surah' ? ui.surah : ui.juz}
               </button>
@@ -296,56 +285,30 @@ export function CollectionPicker({
           </div>
           {browseMode === 'surah' && (
             <>
-              <label className="topic-search catalog-search">
-                <Search size={18} aria-hidden="true" />
-                <input
-                  ref={search}
-                  type="search"
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  enterKeyHint="go"
-                  dir={queryDirection(query, direction)}
-                  aria-label={ui.searchSurahLabel}
-                  aria-controls={`${id}-list`}
-                  aria-describedby={`${id}-status`}
-                  placeholder={ui.searchSurah}
-                  value={query}
-                  onChange={(event) => changeQuery(event.target.value)}
-                  onKeyDown={onSearchKey}
-                />
-                {query && (
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={ui.clearSearch}
-                    onClick={clearQuery}
-                  >
-                    <X size={18} />
-                  </button>
-                )}
-              </label>
+              <SearchField
+                input={search}
+                enterKeyHint="go"
+                language={language}
+                label={ui.searchSurahLabel}
+                placeholder={ui.searchSurah}
+                aria-controls={`${id}-list`}
+                aria-describedby={`${id}-status`}
+                value={query}
+                onChange={changeQuery}
+                onKeyDown={onSearchKey}
+              />
               <p id={`${id}-status`} className="sr-only" role="status">
-                {searching ? `${formatCount(results.length, language)} ${ui.matches}` : ''}
+                {searching
+                  ? `${formatCount(results.length, language)} ${results.length === 1 ? ui.match : ui.matches}`
+                  : ''}
               </p>
             </>
-          )}
-          {browseMode === 'juz' && browseJuz !== null && (
-            <div className="catalog-subheading">
-              <button type="button" className="text-button" onClick={() => setBrowseJuz(null)}>
-                {ui.selectJuz}
-              </button>
-              <h3 ref={subheading} tabIndex={-1}>
-                {ui.juz} {formatCount(browseJuz, language)}
-              </h3>
-            </div>
           )}
           <div
             ref={list}
             id={`${id}-list`}
             className="catalog-list"
-            key={`${browseMode}-${browseJuz}`}
+            key={browseMode}
             onKeyDown={onListKey}
           >
             {browseMode === 'surah' ? (
@@ -367,44 +330,45 @@ export function CollectionPicker({
                   <small>{ui.surahSearchHelp}</small>
                 </div>
               )
-            ) : shownJuz ? (
-              shownJuz.ranges.map((range) => (
-                <SurahRow
-                  key={range.surah}
-                  surah={surahCatalog[range.surah - 1]!}
-                  language={language}
-                  current={range.surah === surahNumber}
-                  suggested={false}
-                  detail={`${ui.ayahRange} ${formatCount(range.firstAyah, language)}–${formatCount(range.lastAyah, language)}`}
-                  onChoose={() => select(range.surah, getJuzStartAyah(shownJuz.number, range.surah))}
-                />
-              ))
             ) : (
               juzCatalog.map((juz) => (
-                <button
-                  type="button"
-                  key={juz.number}
-                  className="catalog-entry"
-                  data-juz={juz.number}
-                  aria-current={juz.number === currentJuz?.number ? 'true' : undefined}
-                  onClick={() => {
-                    if (juz.surahNumbers.length === 1)
-                      select(juz.surahNumbers[0]!, getJuzStartAyah(juz.number, juz.surahNumbers[0]!));
-                    else {
-                      returnJuzFocus.current = juz.number;
-                      setBrowseJuz(juz.number);
-                    }
-                  }}
-                >
-                  <span className="catalog-number">{formatCount(juz.number, language)}</span>
-                  <span className="catalog-entry-copy">
-                    <strong>
-                      {ui.juz} {formatCount(juz.number, language)}
-                    </strong>
-                    <small>{juzSummary(juz.surahNumbers)}</small>
-                  </span>
-                  <ChevronDown size={16} aria-hidden="true" className="catalog-expand" />
-                </button>
+                <Fragment key={juz.number}>
+                  <button
+                    type="button"
+                    className="catalog-entry"
+                    data-juz={juz.number}
+                    aria-expanded={juz.number === openJuz}
+                    onClick={(event) => toggleJuz(juz.number, event.currentTarget)}
+                  >
+                    <span className="catalog-number">{formatCount(juz.number, language)}</span>
+                    <span className="catalog-entry-copy">
+                      <strong>{`${ui.juz} ${formatCount(juz.number, language)}`}</strong>
+                      <small>{juzSummary(juz.surahNumbers)}</small>
+                    </span>
+                    <ChevronDown size={18} aria-hidden="true" />
+                  </button>
+                  {juz.number === openJuz && (
+                    <div
+                      className="juz-surahs"
+                      role="group"
+                      aria-label={`${ui.juz} ${formatCount(juz.number, language)}`}
+                    >
+                      {juz.ranges.map((range) => (
+                        <SurahRow
+                          key={range.surah}
+                          surah={surahCatalog[range.surah - 1]!}
+                          language={language}
+                          current={range.surah === surahNumber}
+                          suggested={false}
+                          detail={`${ui.ayahRange} ${formatCount(range.firstAyah, language)}–${formatCount(range.lastAyah, language)}`}
+                          onChoose={() =>
+                            select(range.surah, getJuzStartAyah(juz.number, range.surah))
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
+                </Fragment>
               ))
             )}
           </div>

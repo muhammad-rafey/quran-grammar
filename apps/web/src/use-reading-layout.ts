@@ -1,6 +1,4 @@
-import { useState } from 'react';
-
-const preferenceKey = 'quran-grammar.reading-layout';
+import { useSetting } from './use-setting';
 
 export interface ReadingLayout {
   /** Word-by-word grammar blocks (meaning + word type). Off = continuous Quranic text. */
@@ -11,11 +9,11 @@ export interface ReadingLayout {
 
 const defaults: ReadingLayout = { grammar: true, translation: true };
 
-function readPreference(): ReadingLayout {
+function parse(stored: string | null): ReadingLayout {
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(preferenceKey) || 'null');
-    if (typeof stored !== 'object' || stored === null) return defaults;
-    const { grammar, translation } = stored as Record<string, unknown>;
+    const layout: unknown = JSON.parse(stored || 'null');
+    if (typeof layout !== 'object' || layout === null) return defaults;
+    const { grammar, translation } = layout as Record<string, unknown>;
     return {
       grammar: typeof grammar === 'boolean' ? grammar : defaults.grammar,
       translation: typeof translation === 'boolean' ? translation : defaults.translation,
@@ -25,19 +23,13 @@ function readPreference(): ReadingLayout {
   }
 }
 
-/** Reading-layout switches from Settings, persisted locally like the interface language. */
+/** The two switches of Settings → Reading layout. */
 export function useReadingLayout() {
-  const [layout, setLayout] = useState<ReadingLayout>(readPreference);
-  const [saveError, setSaveError] = useState(false);
-  const changeLayout = (change: Partial<ReadingLayout>) => {
-    const next = { ...layout, ...change };
-    setLayout(next);
-    try {
-      localStorage.setItem(preferenceKey, JSON.stringify(next));
-      setSaveError(false);
-    } catch {
-      setSaveError(true);
-    }
-  };
+  const {
+    value: layout,
+    change,
+    saveError,
+  } = useSetting('quran-grammar.reading-layout', parse, JSON.stringify);
+  const changeLayout = (next: Partial<ReadingLayout>) => change({ ...layout, ...next });
   return { layout, changeLayout, saveError };
 }

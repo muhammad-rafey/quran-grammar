@@ -98,12 +98,12 @@ test('Al-Fatihah flows continuously: the next ayah starts on the line of the pre
   await expect(page.locator('.mushaf-text')).toHaveCSS('text-align', 'justify');
   const lines = await expectContinuous(page, 1, 7, true);
   // Ayahs are not separate rows: an ayah continues on the line of the previous ayah's marker
-  // unless that marker ended a full line (at 390px: 3 → 4, 4 → 5, 5 → 6 and 6 → 7).
+  // unless that marker ended a full line (at 390px: 3 → 4, 5 → 6 and 6 → 7).
   const sharesLine = (ayah: number) =>
     lines
       .find((entry) => entry.some((piece) => piece.ayah === ayah && piece.kind === 'end'))
       ?.some((piece) => piece.ayah === ayah + 1 && piece.kind === 'word');
-  expect([3, 4, 5, 6].map(sharesLine)).toEqual([true, true, true, true]);
+  expect([3, 5, 6].map(sharesLine)).toEqual([true, true, true]);
 });
 
 test('Al-Baqarah flows continuously and still jumps to an ayah', async ({ page }) => {
@@ -121,15 +121,23 @@ test('Al Qalam: pause marks keep clear of the next word and markers stay with th
   await expect(page.locator('.mushaf-text')).toHaveCSS('font-family', /AlQalam|Al Qalam/i);
   await expectContinuous(page, 1, 12, false);
   // 3:2 «هُوَۙ الۡحَىُّ»: the ۙ is drawn beyond its word; the gap after it is wide enough.
+  // Between the letters: the room for the ۙ is part of its word's box.
   const [first, second] = await Promise.all(
-    ['3:2:5', '3:2:6'].map((id) => page.locator(`[data-word-id="${id}"]`).boundingBox()),
+    ['3:2:5', '3:2:6'].map((id) =>
+      page.locator(`[data-word-id="${id}"]`).evaluate((word) => {
+        const letters = document.createRange();
+        letters.selectNodeContents(word);
+        const { x, y, width } = letters.getBoundingClientRect();
+        return { x, y, width };
+      }),
+    ),
   );
   expect(await page.locator('[data-word-id="3:2:5"]').textContent()).toMatch(/ۙ$/);
   const fontSize = parseFloat(
     await page.locator('.mushaf-text').evaluate((element) => getComputedStyle(element).fontSize),
   );
   // Right to left: the gap runs from the end (left) of word 5 to the start (right) of word 6.
-  if (first && second && Math.abs(first.y - second.y) < 5) {
-    expect(first.x - (second.x + second.width)).toBeGreaterThan(0.55 * fontSize);
+  if (Math.abs(first!.y - second!.y) < 5) {
+    expect(first!.x - (second!.x + second!.width)).toBeGreaterThan(0.55 * fontSize);
   }
 });

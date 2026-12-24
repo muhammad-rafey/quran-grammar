@@ -51,8 +51,9 @@ export function isStudyData(value: unknown): value is StudyData {
     if (!record(rule) || !fields(rule, ['id', 'titleUrdu', 'explanationUrdu', 'exampleUrdu']))
       return false;
   }
-  const ruleIds = rules.map((rule) => (rule as UnknownRecord).id);
-  if (!unique(ruleIds)) return false;
+  // Lookups by id, root and ayah: the longest lesson has 6,116 words, too many to scan for each one.
+  const ruleIds = new Set(rules.map((rule) => (rule as UnknownRecord).id));
+  if (ruleIds.size !== rules.length) return false;
   for (const root of Object.values(value.roots)) {
     if (!record(root) || !optionalFields(root, ['meaningUrdu', 'noteUrdu'])) return false;
   }
@@ -89,7 +90,7 @@ export function isStudyData(value: unknown): value is StudyData {
       word.segments.length === 0 ||
       !stringArray(word.ruleIds) ||
       !unique(word.ruleIds) ||
-      !word.ruleIds.every((id) => ruleIds.includes(id))
+      !word.ruleIds.every((id) => ruleIds.has(id))
     )
       return false;
     if (
@@ -105,17 +106,19 @@ export function isStudyData(value: unknown): value is StudyData {
     if ((word.pos === 'particle' || word.pos === 'pronoun') && word.root !== null) return false;
     if ((word.pos === 'verb') !== Object.hasOwn(value.verbForms, word.id as string)) return false;
   }
-  const typedWords = words as UnknownRecord[];
-  const wordIds = typedWords.map((word) => word.id);
-  if (!unique(wordIds)) return false;
-  if (Object.keys(value.roots).some((root) => !typedWords.some((word) => word.root === root)))
-    return false;
-  if (
-    Object.keys(value.verbForms).some(
-      (id) => !typedWords.some((word) => word.id === id && word.pos === 'verb'),
-    )
-  )
-    return false;
+  const wordsById = new Map<unknown, UnknownRecord>();
+  const wordsByAyah = new Map<unknown, UnknownRecord[]>();
+  const usedRoots = new Set<unknown>();
+  for (const word of words as UnknownRecord[]) {
+    wordsById.set(word.id, word);
+    usedRoots.add(word.root);
+    const ayahWords = wordsByAyah.get(word.ayah);
+    if (ayahWords) ayahWords.push(word);
+    else wordsByAyah.set(word.ayah, [word]);
+  }
+  if (wordsById.size !== words.length) return false;
+  if (Object.keys(value.roots).some((root) => !usedRoots.has(root))) return false;
+  if (Object.keys(value.verbForms).some((id) => wordsById.get(id)?.pos !== 'verb')) return false;
   const phraseIds: string[] = [];
   for (const [index, ayah] of ayahs.entries()) {
     if (
@@ -128,9 +131,8 @@ export function isStudyData(value: unknown): value is StudyData {
       !array(ayah.phrases)
     )
       return false;
-    const ayahWords = typedWords.filter((word) => word.ayah === ayah.number);
-    if (!ayahWords.length || !ayahWords.every((word, position) => word.position === position + 1))
-      return false;
+    const ayahWords = wordsByAyah.get(ayah.number);
+    if (!ayahWords?.every((word, position) => word.position === position + 1)) return false;
     for (const phrase of ayah.phrases) {
       if (
         !record(phrase) ||
@@ -138,7 +140,7 @@ export function isStudyData(value: unknown): value is StudyData {
         !stringArray(phrase.wordIds) ||
         !phrase.wordIds.length ||
         !unique(phrase.wordIds) ||
-        !phrase.wordIds.every((id) => ayahWords.some((word) => word.id === id))
+        !phrase.wordIds.every((id) => wordsById.get(id)?.ayah === ayah.number)
       )
         return false;
       phraseIds.push(phrase.id as string);

@@ -4,7 +4,7 @@ Checked against both stores' published rules on 2026-12-23. Rules change: rechec
 
 ## Do not submit until these are settled
 
-1. **Public addresses.** The website is live at `https://quran-grammar.659.duckdns.org`. Its `/privacy` and `/support` pages must stay online while the app is on sale. If the address changes, update both store listings.
+1. **Public addresses.** The website is live at `https://quran-grammar.659.duckdns.org`. Its `/privacy` and `/support` pages must stay online while the app is on sale. If the address changes, update both store listings and `apiUrl` in `apps/mobile/src/state/error-reports.ts`; installed copies keep sending error reports to the old address.
 2. **Contact.** `supportUrl` in `packages/core/src/legal.ts` points at this repository's public issues page. Replace it with an email or contact page if the repository becomes private.
 3. **Real devices.** Test a release build on at least one iPhone, one iPad and one Android phone.
 
@@ -36,15 +36,15 @@ The identifier `org.qurangrammar.app` can never change after the first upload on
 
 ## Form answers
 
-These describe the app as it is now: no accounts, ads, analytics, purchases or network requests. Update them, and `packages/core/src/legal.ts`, before adding any.
+These describe the app as it is now: no accounts, ads, analytics or purchases. Its only network request is an error report without personal data (`packages/core/src/error-report.ts`). Update these answers, `packages/core/src/legal.ts` and `ios.privacyManifests` in `apps/mobile/app.json` before adding any.
 
 | Question | Answer |
 | --- | --- |
 | Privacy policy | `https://quran-grammar.659.duckdns.org/privacy` |
 | Support address (Apple) | `https://quran-grammar.659.duckdns.org/support` |
-| App Privacy (Apple) | Data Not Collected |
+| App Privacy (Apple) | Data collected: Diagnostics → Crash Data and Other Diagnostic Data. Purpose: App Functionality. Not linked to the user. Not used for tracking |
 | Tracking (Apple) | No |
-| Data safety (Google) | No user data collected or shared |
+| Data safety (Google) | Collected: App info and performance → Crash logs and Diagnostics. Not shared. Purpose: App functionality. Encrypted in transit. Required (no switch in the app). Reports hold nothing that identifies a person, so there is no deletion request to offer; they are deleted after 90 days |
 | Encryption (Apple) | None beyond the operating system's; already declared in the app |
 | Sign-in needed for review | No |
 | Ads / in-app purchases | None / none |

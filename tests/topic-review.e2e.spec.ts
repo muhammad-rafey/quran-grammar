@@ -33,7 +33,7 @@ const popup = (page: Page) => page.locator('dialog.reviewer-dialog[open]');
 async function openLesson(page: Page, index: number) {
   const item = page.locator('.topic-item').nth(index);
   await item.locator('.topic-open').click();
-  await expect(lesson(page).locator('.topic-footer')).toBeVisible();
+  await expect(lesson(page).locator('.topic-heading')).toBeVisible();
   return item;
 }
 
@@ -99,5 +99,5 @@ test('nothing is shown when the server has the review switched off', async ({ pa
   await openList(page);
   await openLesson(page, 0);
   await expect(lesson(page).getByRole('checkbox')).toHaveCount(0);
-  await expect(page.locator('.review-progress')).toHaveCount(0);
+  await expect(page.locator('.topic-footer, .review-progress')).toHaveCount(0);
 });

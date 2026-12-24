@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { once } from 'node:events';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Server } from 'node:http';
 import { isStudyData, translationIds, type StudyData } from '@quran-grammar/core';
 import { getBundledRepository, getGrammarContent } from '@quran-grammar/core/content';
-import { createApp } from './app';
+import { createApp, type ContentSource } from './app';
 
 const repository = getBundledRepository();
 
@@ -44,6 +44,20 @@ test('health and study routes return a complete validated dataset', async () => 
   assert.equal(isStudyData(payload), true);
   assert.equal(payload.words.length, 29);
   assert.equal(Object.keys(payload.roots).length, 18);
+});
+
+test('health names the content source in use at that moment', async (context) => {
+  let source: ContentSource = 'postgres';
+  const other = createApp({ repository, source: () => source }).listen(0, '127.0.0.1');
+  context.after(() => other.close());
+  await once(other, 'listening');
+  const address = other.address();
+  assert.ok(address && typeof address !== 'string');
+  const health = async () =>
+    (await (await fetch(`http://127.0.0.1:${address.port}/api/health`)).json()).source;
+  assert.equal(await health(), 'postgres');
+  source = 'bundled';
+  assert.equal(await health(), 'bundled');
 });
 
 test('word lookup returns the right root, paradigm, and occurrence-specific rules', async () => {
@@ -130,6 +144,11 @@ test('CORS permits local development and native calls but rejects other browser 
 test('production SPA fallback excludes API paths and missing static files', async (context) => {
   const webDist = await mkdtemp(join(tmpdir(), 'quran-grammar-web-'));
   await writeFile(join(webDist, 'index.html'), '<!doctype html><title>Study app</title>');
+  await writeFile(join(webDist, 'logo.png'), 'logo');
+  await mkdir(join(webDist, 'assets'));
+  await writeFile(join(webDist, 'assets', 'index-BCbasWYk.js'), 'export {};');
+  await mkdir(join(webDist, 'fonts'));
+  await writeFile(join(webDist, 'fonts', 'naskh.ttf'), 'font');
   const staticServer = createApp({
     repository,
     webDist,
@@ -155,6 +174,24 @@ test('production SPA fallback excludes API paths and missing static files', asyn
   assert.equal(unknown.status, 404);
   assert.equal((await unknown.json()).error.code, 'NOT_FOUND');
   assert.equal((await fetch(`${url}/missing.js`)).status, 404);
+  // Only files named after their content are kept without asking again.
+  const caching = async (path: string) => {
+    const response = await fetch(`${url}${path}`, { headers: { Accept: 'text/html' } });
+    return [response.status, response.headers.get('cache-control')];
+  };
+  assert.deepEqual(await caching('/assets/index-BCbasWYk.js'), [
+    200,
+    'public, max-age=31536000, immutable',
+  ]);
+  for (const path of ['/', '/index.html', '/study/1', '/logo.png'])
+    assert.deepEqual(await caching(path), [200, 'public, max-age=0'], path);
+  assert.deepEqual(await caching('/assets/index-replaced.js'), [404, null]);
+  // A font is used from the browser's copy; its name never changes, so it is still looked up.
+  assert.deepEqual(await caching('/fonts/naskh.ttf'), [
+    200,
+    'public, max-age=86400, stale-while-revalidate=2592000',
+  ]);
+  assert.deepEqual(await caching('/fonts/missing.ttf'), [404, null]);
   const configured = await fetch(`${url}/api/health`, {
     headers: { Origin: 'https://grammar.example' },
   });
@@ -310,32 +347,15 @@ test('practice endpoint serves one topic or the Al-Fatihah set and rejects ambig
 });
 
 test('large lessons are gzipped for clients that accept it and plain otherwise', async () => {
-  const { request } = await import('node:http');
   const { gunzipSync } = await import('node:zlib');
-  const get = (path: string, encoding?: string) =>
-    new Promise<{ headers: Record<string, string | string[] | undefined>; body: Buffer }>(
-      (resolve, reject) => {
-        const req = request(`${base}${path}`, {
-          headers: encoding ? { 'Accept-Encoding': encoding } : {},
-        });
-        req.on('response', (response) => {
-          const chunks: Buffer[] = [];
-          response.on('data', (chunk: Buffer) => chunks.push(chunk));
-          response.on('end', () =>
-            resolve({ headers: response.headers, body: Buffer.concat(chunks) }),
-          );
-        });
-        req.on('error', reject);
-        req.end();
-      },
-    );
+  const get = (path: string, encoding?: string) => rawRequest(`${base}${path}`, { encoding });
   const expected = await repository.getStudy(2);
   const zipped = await get('/api/v1/surahs/2', 'gzip, deflate, br');
   assert.equal(zipped.headers['content-encoding'], 'gzip');
   assert.match(String(zipped.headers['content-type']), /^application\/json/);
   assert.match(String(zipped.headers.vary), /Accept-Encoding/);
   // With the full grammar layer (notes, glosses, phrase cards, library cards) Al-Baqarah is
-  // ~8.8 MB of JSON and ~1.2 MB gzipped.
+  // 7.7 MB of JSON and 1.2 MB gzipped.
   assert.ok(zipped.body.length < 1_500_000, `gzipped Al-Baqarah is ${zipped.body.length} bytes`);
   assert.deepEqual(JSON.parse(gunzipSync(zipped.body).toString('utf8')), expected);
   const plain = await get('/api/v1/surahs/2');
@@ -344,4 +364,63 @@ test('large lessons are gzipped for clients that accept it and plain otherwise',
   // Small responses are not worth compressing.
   const health = await get('/api/health', 'gzip');
   assert.equal(health.headers['content-encoding'], undefined);
+});
+
+/** One request without fetch's own Accept-Encoding, decompression and caching. */
+async function rawRequest(
+  url: string,
+  options: { method?: string; encoding?: string; etag?: string } = {},
+) {
+  const { request } = await import('node:http');
+  const headers: Record<string, string> = {};
+  if (options.encoding) headers['Accept-Encoding'] = options.encoding;
+  if (options.etag) headers['If-None-Match'] = options.etag;
+  const sent = request(url, { method: options.method, headers }).end();
+  const [response] = (await once(sent, 'response')) as [import('node:http').IncomingMessage];
+  const chunks: Buffer[] = [];
+  for await (const chunk of response) chunks.push(chunk as Buffer);
+  return { status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks) };
+}
+
+test('a lesson is prepared once, and later requests get the same answer or 304', async (context) => {
+  let prepared = 0;
+  const lesson = {
+    surah: { number: 2 },
+    get words() {
+      prepared += 1;
+      return ['الم'.repeat(20_000)];
+    },
+  } as unknown as StudyData;
+  const fake = { ...repository, getStudy: async () => lesson };
+  const other = createApp({ repository: fake }).listen(0, '127.0.0.1');
+  context.after(() => other.close());
+  await once(other, 'listening');
+  const address = other.address();
+  assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}/api/v1/surahs/2`;
+  // Two at the same moment share the work as well.
+  const [first, second] = await Promise.all([
+    rawRequest(url, { encoding: 'gzip' }),
+    rawRequest(url, { encoding: 'gzip' }),
+  ]);
+  assert.deepEqual([first.status, second.status], [200, 200]);
+  assert.deepEqual(second.body, first.body);
+  const etag = String(first.headers.etag);
+  const unchanged = await rawRequest(url, { encoding: 'gzip', etag });
+  assert.deepEqual([unchanged.status, unchanged.body.length], [304, 0]);
+  assert.equal(unchanged.headers.etag, etag);
+  assert.match(String(unchanged.headers.vary), /Accept-Encoding/);
+  const head = await rawRequest(url, { method: 'HEAD', encoding: 'gzip' });
+  assert.deepEqual([head.status, head.body.length], [200, 0]);
+  for (const name of ['etag', 'content-length', 'content-encoding', 'cache-control'])
+    assert.equal(head.headers[name], first.headers[name], name);
+  assert.equal(prepared, 1);
+  // A client that does not take gzip never gets it, nor a 304 for the gzipped version.
+  for (const encoding of [undefined, 'identity', 'gzip;q=0']) {
+    const plain = await rawRequest(url, { encoding, etag });
+    assert.equal(plain.status, 200, encoding);
+    assert.equal(plain.headers['content-encoding'], undefined);
+    assert.notEqual(plain.headers.etag, etag);
+    assert.equal(JSON.parse(plain.body.toString('utf8')).surah.number, 2);
+  }
 });

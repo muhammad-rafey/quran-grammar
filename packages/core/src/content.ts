@@ -25,8 +25,8 @@ export {
   listTopicSummaries,
   questionCounts,
   resolveGrammarTopic,
-  stableHash,
 } from './grammar/build';
+export { stableHash } from './stable-hash';
 export type { ExampleWordContext, GrammarSourceReport } from './grammar/build';
 export { createBundledRepository } from './bundled-repository';
 export type { BundledRepositoryOptions } from './bundled-repository';

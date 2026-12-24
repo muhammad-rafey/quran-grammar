@@ -39,10 +39,22 @@ export function getTranslationEdition(value: unknown): TranslationEdition {
   return translationEditions.find((edition) => edition.id === id) ?? translationEditions[0];
 }
 
-/** The selected translation of an ayah ('' if the data has none). */
+/** Letters in the old presentation-form encoding (ﻻ, ﻇ, ﺚ), not ﷺ or the ornate brackets. */
+const presentationLetter = /[\uFB50-\uFBFF\uFE80-\uFEFC]/g;
+/** Characters without a meaning, left over from typesetting (22 in Wahiduddin Khan's text). */
+const privateCharacter = / ?[\uE000-\uF8FF] ?/g;
+
+/**
+ * The selected translation of an ayah ('' if the data has none), as it is shown: the same words,
+ * with every letter in its usual encoding, because fonts lack the old forms that Muhammad
+ * Junagarhi's text has in 1,667 ayahs, and without private-use characters, which iPhones draw as
+ * emoji. The stored text keeps both.
+ */
 export function translationText(
   translations: Readonly<Record<string, string>> | undefined,
   id: string,
 ): string {
-  return translations?.[resolveTranslationId(id)] ?? '';
+  return (translations?.[resolveTranslationId(id)] ?? '')
+    .replace(privateCharacter, ' ')
+    .replace(presentationLetter, (letter) => letter.normalize('NFKC'));
 }

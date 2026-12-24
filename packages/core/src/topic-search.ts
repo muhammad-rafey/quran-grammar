@@ -19,6 +19,9 @@ export interface SearchableTopic {
   readonly summaryUrdu?: string;
 }
 
+/** Urdu and Arabic words as one spelling: the many forms of the letter ha count as the same. */
+const plainText = (value: string) => normalizeText(value).replace(/[ةۃہھۂ]/g, 'ه');
+
 interface Prepared {
   readonly title: string;
   readonly all: string;
@@ -32,8 +35,8 @@ function prepare(topic: SearchableTopic): Prepared {
   let entry = prepared.get(topic);
   if (!entry) {
     entry = {
-      title: normalizeText(topic.titleUrdu),
-      all: normalizeText(
+      title: plainText(topic.titleUrdu),
+      all: plainText(
         [topic.id, topic.titleUrdu, topic.titleEnglish, topic.summaryUrdu ?? ''].join(' '),
       ),
       roman: romanTarget(topic.titleUrdu),
@@ -62,10 +65,11 @@ function better(a: RomanScore, b: RomanScore | undefined): boolean {
  * query matches the Urdu title in Roman Urdu ("muraqab e izafi" → مرکبِ اضافی, see roman.ts),
  * the English title in plain English ("possessive", "past tense") and, below those, words of
  * the Urdu summary. Results rank exact title > title prefix > substring > typo > summary only,
- * then fewer typos, then the topics' own order. An empty query returns every topic.
+ * then fewer typos, then the topics' own order; a one-word title that is the word typed comes
+ * first. An empty query returns every topic.
  */
 export function searchTopics<T extends SearchableTopic>(topics: readonly T[], query: string): T[] {
-  const needle = normalizeText(query);
+  const needle = plainText(query);
   if (!needle) return [...topics];
   const roman = romanQuery(query);
   const scored: { topic: T; score: RomanScore; index: number }[] = [];
@@ -80,7 +84,16 @@ export function searchTopics<T extends SearchableTopic>(topics: readonly T[], qu
     else if (entry.title.includes(needle)) offer({ tier: 2, distance: 0 });
     else if (entry.all.includes(needle)) offer({ tier: summaryTier, distance: 0 });
     if (roman) {
-      offer(scoreRoman(roman, entry.roman));
+      const score = scoreRoman(roman, entry.roman);
+      // The topic named by the one word typed comes before titles that contain it among others:
+      // "fail" also meets every title with فعل, which has the same consonants as فاعل. It must be
+      // the whole title: "dual" also meets بدل, whose first letter can be a particle (بِ).
+      const named =
+        score?.tier === 0 &&
+        !/\s/.test(query.trim()) &&
+        !entry.title.includes(' ') &&
+        roman.joined.includes(entry.roman.joined[0]!);
+      offer(named ? { ...score, distance: score.distance - 1 } : score);
       offer(scoreEnglish(query, entry.english));
       // Summaries are long: only whole words of 3+ skeleton letters count there.
       if (!best && summaryWords(roman)) {

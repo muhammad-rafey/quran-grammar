@@ -17,7 +17,9 @@ import {
   gradePracticeAnswer,
   normalizeText,
   practiceOptionText,
+  quranText,
   resolveFont,
+  shownOptions,
   splitAyahAtWord,
   withoutPauseMarks,
   translationIds,
@@ -153,6 +155,29 @@ test('generated questions use the occurrence grammar: right answers tagged, dist
   }
 });
 
+test('the place of the right answer in a quiz gives nothing away', () => {
+  const rounds = [0.1, 0.27, 0.314159, 0.5, 0.77, 0.918273];
+  for (const kind of ['fatihah', 'concept', 'apply', 'spot'])
+    for (const size of [3, 4]) {
+      const questions = grammar.questions.filter(
+        (question) => question.kind === kind && question.options.length === size,
+      );
+      const places = Array.from({ length: size }, () => 0);
+      for (const question of questions)
+        for (const round of rounds) {
+          const shown = shownOptions(question, round);
+          assert.deepEqual(new Set(shown), new Set(question.options), question.id);
+          assert.deepEqual(shown, shownOptions(question, round), 'stays the same in a round');
+          places[shown.findIndex((option) => option.id === question.correctOptionId)]! += 1;
+        }
+      if (questions.length < 100) continue;
+      for (const count of places) {
+        const share = (count / questions.length / rounds.length) * size;
+        assert.ok(share > 0.85 && share < 1.15, `${kind}, ${size} options: ${places.join(', ')}`);
+      }
+    }
+});
+
 test('bundled repository resolves topic details, summaries and practice sets', async () => {
   const repository = getBundledRepository();
   const topics = await repository.listTopics();
@@ -190,6 +215,12 @@ test('bundled repository resolves topic details, summaries and practice sets', a
   assert.equal((await repository.getStudy(3))!.words.length, 3481);
 });
 
+/** Words joined as `exampleQuranText` does it: in Uthmani text no line begins with a pause sign. */
+const joined = (drawn: readonly string[], { script }: { readonly script?: string | undefined }) =>
+  script === 'indopak'
+    ? drawn.join(' ')
+    : drawn.join(' ').replace(/ +(?=[\u06D6-\u06DC\u06E9])/g, (gap) => '\u00A0'.repeat(gap.length));
+
 test('topic examples and word options carry the IndoPak text for IndoPak fonts', async () => {
   const repository = getBundledRepository();
   const indoPak = resolveFont('quran', 'al-qalam-quran-majeed');
@@ -204,15 +235,19 @@ test('topic examples and word options carry the IndoPak text for IndoPak fonts',
         .get(example.surah)!
         .words.filter((word) => word.ayah === example.ayah);
       // The highlighted word is the occurrence itself (exact offset), in both orthographies.
-      for (const [font, field] of [
-        [indoPak, 'arabicIndoPak'],
-        [uthmani, 'arabic'],
-      ] as const) {
+      for (const font of [indoPak, uthmani]) {
         const text = exampleQuranText(example, font);
         const parts = splitAyahAtWord(text.ayah, text.word, position);
-        const before = ayahWords.slice(0, position - 1).map((word) => word[field]).join(' ');
-        const after = ayahWords.slice(position).map((word) => word[field]).join(' ');
-        assert.deepEqual(parts, { before, word: words.get(example.wordId)![field], after }, example.wordId);
+        const drawn = ayahWords.map((word) => quranText(word, font));
+        assert.deepEqual(
+          parts,
+          {
+            before: joined(drawn.slice(0, position - 1), font),
+            word: joined([drawn[position - 1]!], font),
+            after: joined(drawn.slice(position), font),
+          },
+          example.wordId,
+        );
       }
       assert.ok(!exampleQuranText(example, indoPak).ayah.includes('\u0671'), example.wordId);
     }
@@ -240,6 +275,42 @@ test('topic examples and word options carry the IndoPak text for IndoPak fonts',
   assert.ok(wordOptions >= 3, `${wordOptions} word options`);
   // Stored content stays free of display text: the IndoPak text is added when read.
   assert.ok(grammar.questions.every((question) => question.options.every((o) => !('textIndoPak' in o))));
+});
+
+test('a question about a word comes with its ayah, unless the word is the answer', async () => {
+  const repository = getBundledRepository();
+  const fonts = [resolveFont('quran', null), resolveFont('quran', 'al-qalam-quran-majeed')];
+  let shown = 0;
+  for (const { id } of grammar.topics)
+    for (const question of await repository.getPracticeQuestions({ topicId: id })) {
+      const word = question.wordId ? words.get(question.wordId) : undefined;
+      assert.equal(
+        Boolean(question.ayah),
+        question.kind === 'concept' && Boolean(word),
+        question.id,
+      );
+      if (!question.ayah || !word) continue;
+      shown += 1;
+      const surah = Number(word.id.split(':')[0]);
+      const ayahWords = studyBySurah.get(surah)!.words.filter((w) => w.ayah === word.ayah);
+      for (const font of fonts) {
+        // The marked word is the one that the question is about, also where the ayah repeats it.
+        const text = exampleQuranText(question.ayah, font);
+        const drawn = ayahWords.map((entry) => quranText(entry, font));
+        assert.deepEqual(
+          splitAyahAtWord(text.ayah, text.word, word.position),
+          {
+            before: joined(drawn.slice(0, word.position - 1), font),
+            word: joined([drawn[word.position - 1]!], font),
+            after: joined(drawn.slice(word.position), font),
+          },
+          question.id,
+        );
+      }
+    }
+  assert.ok(shown > 100, `${shown} questions with an ayah`);
+  // Stored content stays free of display text.
+  assert.ok(grammar.questions.every((question) => !('ayah' in question)));
 });
 
 test('splitAyahAtWord finds words containing spaces and repeated words', () => {

@@ -10,6 +10,8 @@ import {
 } from 'react';
 import { availableSurahNumbers, type StudyData } from '@quran-grammar/core';
 import { getOpenedRepository, getRepository } from '@/data/repository';
+import { reportError } from '@/state/error-reports';
+import { readingPlace } from '@/state/reading-place';
 
 /** A request for the study screen to show an ayah (and highlight a word), e.g. from a deep link. */
 export type StudyFocus = { surah: number; ayah: number; wordId: string | null; seq: number };
@@ -34,10 +36,10 @@ const available = new Set(availableSurahNumbers);
 const cachedStudy = (surah: number) => getOpenedRepository()?.peekStudy(surah) ?? null;
 
 export function StudyProvider({ children }: { children: ReactNode }) {
-  const [selectedSurah, setSelectedSurah] = useState(1);
-  const selectedSurahRef = useRef(1);
-  const [study, setStudy] = useState<StudyData | null>(() => cachedStudy(1));
-  const [loading, setLoading] = useState(() => cachedStudy(1) === null);
+  const [selectedSurah, setSelectedSurah] = useState(() => readingPlace().surah);
+  const selectedSurahRef = useRef(selectedSurah);
+  const [study, setStudy] = useState<StudyData | null>(() => cachedStudy(selectedSurah));
+  const [loading, setLoading] = useState(study === null);
   const [error, setError] = useState<string | null>(null);
   // Bumped by retry; also identifies the latest request so older results are ignored.
   const [attempt, setAttempt] = useState(0);
@@ -75,6 +77,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       .catch((reason: unknown) => {
         if (!current || selectedSurahRef.current !== surah) return;
         console.warn('Study content failed to load', reason);
+        reportError(reason, 'handled', 'study');
         setError(reason instanceof Error ? reason.message : String(reason));
       })
       .finally(() => {
@@ -143,6 +146,7 @@ export function useSurahStudy(surah: number | null) {
       .catch((reason: unknown) => {
         if (!current) return;
         console.warn('Study content failed to load', reason);
+        reportError(reason, 'handled', 'study');
         setFailed({ surah, message: reason instanceof Error ? reason.message : String(reason) });
       });
     return () => {

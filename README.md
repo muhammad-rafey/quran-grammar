@@ -52,17 +52,9 @@ Every command below runs from the repository root:
 | `npm run db:mobile`         | SQLite asset bundled by the Expo app, verified   |
 | `npm run db:sync`           | Postgres (Supabase) copy via `QG_PSQL`, verified |
 
-The simulator commands reuse a healthy Quran Grammar API already running on port 4000, otherwise start one. They stop only the processes they started when you press Ctrl+C. Android requires an Android Studio emulator; iPhone requires macOS, Xcode and an available iOS simulator. Both use an SDK 57-compatible Expo Go client, which supports the native modules currently used by this project. A custom development client can be added when app-specific native modules or native configuration testing require it.
+The simulator commands reuse a healthy Quran Grammar API already running on port 4000, otherwise start one. They stop only the processes they started when you press Ctrl+C. Android requires an Android Studio emulator; iPhone requires macOS, Xcode and an available iOS simulator. Both use an SDK 57-compatible Expo Go client, which has every native module of this project except the iOS correction for Nastaliq text (`apps/mobile/modules/text-drawing`): check that text in a real build.
 
-For a physical phone or a different API origin:
-
-```sh
-cp apps/mobile/.env.example apps/mobile/.env
-# Set EXPO_PUBLIC_API_URL to the API origin reachable from your phone.
-npm run dev:mobile
-```
-
-Open with a matching SDK 57 Expo Go client. A physical phone needs the computer's LAN IP instead of `localhost`; a deployed HTTPS origin also works. If no API origin is configured, the app uses its bundled 114-Surah edition. See [native setup](apps/mobile/README.md).
+For a physical phone, run `npm run dev:mobile` and open the project with a matching SDK 57 Expo Go client. All content is bundled in the app; it uses the API only to send error reports, and a development build sends them only where `EXPO_PUBLIC_API_URL` points (see `apps/mobile/.env.example`). See [native setup](apps/mobile/README.md).
 
 The APK command builds locally with JDK 17+, Android SDK Platform 36 and Build-Tools 36. It bundles JavaScript and fonts, so the installed APK does not require Metro or Expo Go. It uses Expo's debug signing key for local testing, **not a Play Store release**. Each build applies the current app config and launcher icons through incremental Expo Prebuild, retaining the native directory and build caches. See [APK build setup and options](docs/android-build.md).
 

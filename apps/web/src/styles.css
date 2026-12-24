@@ -1,249 +1,171 @@
-@font-face {
-  font-family: Amiri;
-  src: url('/fonts/amiri-quran.ttf') format('truetype');
-  font-display: swap;
-}
-@font-face {
-  font-family: Naskh;
-  src: url('/fonts/naskh.ttf') format('truetype');
-  font-display: swap;
-}
-@font-face {
-  font-family: Nastaliq;
-  src: url('/fonts/nastaliq.ttf') format('truetype');
-  font-display: swap;
-}
 /*
- * Colour tokens. Every colour in this file is one of these custom properties; the light palette
- * is the default and the dark palette is applied by `data-theme` on <html> (Settings → Theme,
- * set before first paint by the inline script in index.html and by use-theme.ts):
+ * Colour tokens: the palette of the phone apps (apps/mobile/src/theme/palettes.ts) under the same
+ * names, plus --primary-hover, --focus, --backdrop and --behind, which only a browser needs. Every
+ * colour in this file is one of these custom properties; the light palette is the default and the
+ * dark palette is applied by `data-theme` on <html> (Settings → Theme, set before first paint by the
+ * inline script in index.html and by use-theme.ts):
  *   data-theme="dark"                      → dark
  *   data-theme="light"                     → light
  *   data-theme="system" (or no attribute)  → follows prefers-color-scheme
- * The two dark blocks below must stay identical (apps/web/tests/theme-contrast.test.mjs checks
- * this and the WCAG AA contrast of the pairs the stylesheet draws).
+ * A printed page is always light. The two dark blocks below must stay identical
+ * (apps/web/tests/theme-contrast.test.mjs checks this, that the palette is the phones', and the
+ * WCAG AA contrast of the pairs drawn here).
  */
 :root {
-  font-family: Naskh, serif;
-  color: var(--text);
-  background: var(--bg);
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-text: var(--font-urdu, Naskh, var(--font-ui));
+  color: var(--ink);
+  background: var(--background);
+  font-family: var(--font-text);
   font-synthesis: none;
   color-scheme: light;
-  /* Surfaces, from the page background up to selected tints. */
-  --bg: #f5f7f0;
-  --paper: #fffef9;
-  --field: #ffffff;
-  --surface: #f7f9f1;
-  --surface-soft: #fbfcf8;
-  --mint: #edf3e8;
-  --mint-strong: #e3efdb;
-  --selected: #dfedd7;
-  --nav-bg: #fffef9f5;
-  --disabled-bg: #e2e8dc;
-  --disabled-line: #d7dfcf;
-  /* Borders, separators, scrollbars and toggle parts. */
-  --line: #dfe7da;
-  --line-soft: #e8ede0;
-  --line-strong: #b9cfab;
-  --accent-line: #8fb57d;
-  --track: #7a8b77;
-  --knob: #ffffff;
-  --knob-on: #ffffff;
-  --scrollbar: #c3d6b6;
-  --grip: #d3ddcb;
-  --grip-hover: #8fa786;
-  /* Text. --quiet is small secondary text that still meets 4.5:1 on the paper and mint surfaces. */
-  --text: #263f35;
-  --text-soft: #43573c;
-  --muted: #5a6d61;
-  --quiet: #62725a;
-  --text-disabled: #7e8a78;
-  /* Accent: --green is accent text/lines; --accent-fill is a filled control with --on-accent text. */
-  --green: #205747;
-  --green-strong: #285b3d;
-  --accent-fill: #205747;
-  --accent-hover: #2b6751;
-  --accent-edge: #194c3b;
-  --on-accent: #fffef9;
-  --focus: #a47a27;
-  --gold: #8a641c;
-  --gold-line: #bd9a4e;
-  --selection: #d4e8cb;
-  /* Status: notices, highlighted words, practice answers. */
-  --warn-bg: #fbf2dd;
-  --warn-bg-strong: #faf1cf;
-  --warn-line: #ecdfbb;
-  --warn-text: #735920;
-  --highlight: #f6e7b4;
-  --highlight-text: #5d4510;
-  --danger: #9b3e27;
-  --danger-bg: #fbece4;
-  --danger-line: #b5664a;
-  --success: #2b6335;
-  --success-line: #5a8c4b;
-  --progress: #62904c;
-  --success-mark: #5f8843;
-  /* Word types (noun/verb/particle/pronoun) and their badge backgrounds. */
-  --noun: #356f58;
-  --verb: #845b1f;
-  --particle: #77588a;
-  --pronoun: #466985;
-  --noun-bg: #edf3e8;
-  --verb-bg: #faf0e0;
-  --particle-bg: #f3edf7;
-  --pronoun-bg: #edf3f7;
+  /* The height that can be seen, without the browser's bars where it is known (below). */
+  --screen: 100vh;
+  /* The page: its greatest width, its margins, and the parts above and below the content. */
+  --page-width: 1280px;
+  --gutter: max(28px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --header-height: 68px;
+  --nav-space: 98px;
+  /* The frame of what has the focus, for readers who use the keyboard (reader-input.ts). */
+  --ring: 3px solid var(--focus);
+  /* Surfaces, from the page up to the tints of quiet and selected parts. */
+  --background: #f7f8ef;
+  --paper: #ffffff;
+  --mint: #eef6ee;
+  --wash: #eaf4df;
+  --lime: #d8ed9b;
+  /* Lines: a card's outline, and the raised edge of what can be pressed. */
+  --border: #dbe5d5;
+  --edge: #cbd9c4;
+  /* Text. --muted is not readable enough on --lime: use --ink or --primary there. */
+  --ink: #203b30;
+  --muted: #627067;
+  /* Accent: text, icons and filled controls with --on-primary text. */
+  --primary: #14654c;
+  --primary-hover: #1d7559;
+  --primary-edge: #104e3b;
+  --on-primary: #ffffff;
+  --focus: #96701f;
+  /* --gold colours icons and bullets only; it is too light for text. */
+  --gold: #b57a22;
+  /* Particles, wrong answers and notices; verbs. */
+  --amber: #80601c;
+  --amber-wash: #fbf5e6;
+  --blue: #42648b;
+  --blue-wash: #edf2f9;
   /* Elevation. */
-  --shadow: #173d2b33;
-  --shadow-soft: #244b321c;
-  --backdrop: #143c2c80;
+  --shadow: #203b3021;
+  --backdrop: #0f1f1880;
+  /* --background under that. */
+  --behind: #838c83;
 }
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --bg: #101814;
-  --paper: #16201b;
-  --field: #1a2520;
-  --surface: #1b2721;
-  --surface-soft: #18231d;
-  --mint: #1f2e27;
-  --mint-strong: #25372e;
-  --selected: #2a4034;
-  --nav-bg: #16201bf2;
-  --disabled-bg: #222d27;
-  --disabled-line: #2c3931;
-  --line: #2e3f36;
-  --line-soft: #24322b;
-  --line-strong: #4b6656;
-  --accent-line: #5f9474;
-  --track: #6d8275;
-  --knob: #f0f5f1;
-  --knob-on: #0d1c15;
-  --scrollbar: #3a4d42;
-  --grip: #384a40;
-  --grip-hover: #6c8a77;
-  --text: #e3ebe5;
-  --text-soft: #cbd8ce;
-  --muted: #aebdb2;
-  --quiet: #a3b4a8;
-  --text-disabled: #6f7f74;
-  --green: #82cfa8;
-  --green-strong: #a2dcbc;
-  --accent-fill: #6fc39b;
-  --accent-hover: #86d3ad;
-  --accent-edge: #5fb38c;
-  --on-accent: #0d1c15;
-  --focus: #e2b65e;
-  --gold: #dcb062;
-  --gold-line: #a98940;
-  --selection: #365c47;
-  --warn-bg: #2b2517;
-  --warn-bg-strong: #362d1a;
-  --warn-line: #584827;
-  --warn-text: #e8c77f;
-  --highlight: #5a4818;
-  --highlight-text: #fbe9b5;
-  --danger: #f2a68d;
-  --danger-bg: #3a221b;
-  --danger-line: #b0654c;
-  --success: #9fdca9;
-  --success-line: #5f9f6c;
-  --progress: #6fae7f;
-  --success-mark: #94c873;
-  --noun: #6fc9a0;
-  --verb: #e6b066;
-  --particle: #cfa8ea;
-  --pronoun: #90c0ea;
-  --noun-bg: #1f2e27;
-  --verb-bg: #33281a;
-  --particle-bg: #2b2435;
-  --pronoun-bg: #1c2c37;
-  --shadow: #00000080;
-  --shadow-soft: #0000004d;
-  --backdrop: #000000b3;
+:root[data-input='pointer'] {
+  --ring: 0 none;
 }
-@media (prefers-color-scheme: dark) {
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --background: #0f1713;
+    --paper: #17221c;
+    --mint: #1a2820;
+    --wash: #1f3027;
+    --lime: #344a26;
+    --border: #2d3d34;
+    --edge: #3d5246;
+    --ink: #e3ece5;
+    --muted: #a2b3a8;
+    --primary: #7fd0a9;
+    --primary-hover: #93dab7;
+    --primary-edge: #4b9474;
+    --on-primary: #0b1a13;
+    --focus: #e2b65e;
+    --gold: #e0ac57;
+    --amber: #e8c274;
+    --amber-wash: #2f2817;
+    --blue: #93b9e6;
+    --blue-wash: #1c2937;
+    --shadow: #00000099;
+    --backdrop: #000000b3;
+    --behind: #040706;
+  }
+}
+@supports (height: 100dvh) {
+  :root {
+    --screen: 100dvh;
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #101814;
-    --paper: #16201b;
-    --field: #1a2520;
-    --surface: #1b2721;
-    --surface-soft: #18231d;
-    --mint: #1f2e27;
-    --mint-strong: #25372e;
-    --selected: #2a4034;
-    --nav-bg: #16201bf2;
-    --disabled-bg: #222d27;
-    --disabled-line: #2c3931;
-    --line: #2e3f36;
-    --line-soft: #24322b;
-    --line-strong: #4b6656;
-    --accent-line: #5f9474;
-    --track: #6d8275;
-    --knob: #f0f5f1;
-    --knob-on: #0d1c15;
-    --scrollbar: #3a4d42;
-    --grip: #384a40;
-    --grip-hover: #6c8a77;
-    --text: #e3ebe5;
-    --text-soft: #cbd8ce;
-    --muted: #aebdb2;
-    --quiet: #a3b4a8;
-    --text-disabled: #6f7f74;
-    --green: #82cfa8;
-    --green-strong: #a2dcbc;
-    --accent-fill: #6fc39b;
-    --accent-hover: #86d3ad;
-    --accent-edge: #5fb38c;
-    --on-accent: #0d1c15;
+    --background: #0f1713;
+    --paper: #17221c;
+    --mint: #1a2820;
+    --wash: #1f3027;
+    --lime: #344a26;
+    --border: #2d3d34;
+    --edge: #3d5246;
+    --ink: #e3ece5;
+    --muted: #a2b3a8;
+    --primary: #7fd0a9;
+    --primary-hover: #93dab7;
+    --primary-edge: #4b9474;
+    --on-primary: #0b1a13;
     --focus: #e2b65e;
-    --gold: #dcb062;
-    --gold-line: #a98940;
-    --selection: #365c47;
-    --warn-bg: #2b2517;
-    --warn-bg-strong: #362d1a;
-    --warn-line: #584827;
-    --warn-text: #e8c77f;
-    --highlight: #5a4818;
-    --highlight-text: #fbe9b5;
-    --danger: #f2a68d;
-    --danger-bg: #3a221b;
-    --danger-line: #b0654c;
-    --success: #9fdca9;
-    --success-line: #5f9f6c;
-    --progress: #6fae7f;
-    --success-mark: #94c873;
-    --noun: #6fc9a0;
-    --verb: #e6b066;
-    --particle: #cfa8ea;
-    --pronoun: #90c0ea;
-    --noun-bg: #1f2e27;
-    --verb-bg: #33281a;
-    --particle-bg: #2b2435;
-    --pronoun-bg: #1c2c37;
-    --shadow: #00000080;
-    --shadow-soft: #0000004d;
+    --gold: #e0ac57;
+    --amber: #e8c274;
+    --amber-wash: #2f2817;
+    --blue: #93b9e6;
+    --blue-wash: #1c2937;
+    --shadow: #00000099;
     --backdrop: #000000b3;
+    --behind: #040706;
   }
 }
 * {
   box-sizing: border-box;
 }
+/* What the page scrolls to (keyboard focus, chosen words) stays clear of the fixed navigation. The
+   room for a scroll bar is kept, so an open dialog, which stops the scrolling, moves nothing. */
+html {
+  scroll-padding-bottom: calc(var(--nav-space) + env(safe-area-inset-bottom));
+  scrollbar-gutter: stable;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* The backdrop of a dialog leaves that room out: it has the colour of the page itself. */
+@media (hover: hover) and (pointer: fine) {
+  :root:has(:is(.word-sheet, .catalog-dialog, .topic-dialog, .reviewer-dialog)[open]) {
+    background-color: var(--behind);
+  }
+  :root:has(:is(.word-sheet, .catalog-dialog, .topic-dialog, .reviewer-dialog)[open]) body {
+    min-height: 100vh;
+    background-color: var(--background);
+  }
+}
+/* In a quiz there is no navigation. */
+:root:has(.bottom-nav[hidden]) {
+  --nav-space: 16px;
+}
 body {
   margin: 0;
   min-width: 280px;
-  font-size: 17px;
-  line-height: 1.85;
+  font-size: 16px;
+}
+/* Safari's own rule sets the text of a list item left in an English list, Urdu text as well. */
+li {
+  text-align: inherit;
 }
 button,
-input,
-select {
+input {
   font: inherit;
   color: inherit;
 }
 button {
+  padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
+  touch-action: manipulation;
 }
 button:disabled {
   cursor: default;
@@ -251,25 +173,30 @@ button:disabled {
 button,
 a,
 input,
-select,
-summary {
+label {
   -webkit-tap-highlight-color: transparent;
 }
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
-select:focus-visible,
-summary:focus-visible,
 [tabindex]:focus-visible {
-  outline: 3px solid var(--focus);
+  outline: var(--ring);
   outline-offset: 3px;
 }
-button,
-summary {
-  touch-action: manipulation;
+/* The focus moves to titles and texts for screen readers and the keyboard. These need no ring. */
+dialog:focus-visible,
+[tabindex='-1']:not(button):focus-visible {
+  outline: none;
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+::selection {
+  background: var(--lime);
 }
 a {
-  color: var(--green);
+  color: var(--primary);
   text-underline-offset: 4px;
 }
 svg {
@@ -282,20 +209,6 @@ h4,
 p {
   margin: 0;
 }
-::selection {
-  background: var(--selection);
-}
-/* Arabic outside Quranic text (roots, headwords, paradigms) keeps Naskh inside Urdu content. */
-[lang='ar'] {
-  font-family: Naskh, serif;
-}
-/* Reading fonts chosen in Settings: use-fonts.ts sets --font-quran/--font-urdu and the
-   --*-scale / --*-line-scale / --*-line-height variables on the root; the fallbacks are the
-   original faces, so text looks unchanged without them. */
-.arabic {
-  font-family: var(--font-quran, Amiri), serif;
-  font-weight: 400;
-}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -307,81 +220,355 @@ p {
   white-space: nowrap;
   border: 0;
 }
-.ui[lang='en'] {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+/*
+ * Text. use-fonts.ts sets the variables of the fonts chosen in Settings on the root (stacks, scales
+ * and line heights), use-text-size.ts --quran-text-scale and --translation-text-scale. There are
+ * three kinds of text:
+ * - .arabic: Quranic words, roots and paradigms, in the Quran font;
+ * - Urdu learning content, the root's font, sized with --urdu-scale;
+ * - .ui: the interface, in the system font in English and in the Urdu font in Urdu. Its sizes are
+ *   multiplied by --ui-scale, because the Urdu fonts are drawn smaller or larger than the others.
+ */
+body {
+  line-height: var(--urdu-line, 1.75);
+}
+.ui {
+  --ui-scale: 1;
+  font-family: var(--font-ui);
   line-height: 1.5;
 }
-/* Urdu learning content follows the Urdu font; interface text (.ui) keeps Naskh. */
-[lang='ur']:not(:root) {
-  font-family: var(--font-urdu, Naskh), serif;
-}
 .ui[lang='ur'],
-.ui [lang='ur'],
-.language-options [lang='ur'] {
-  font-family: Naskh, serif;
+.ui [lang='ur'] {
+  --ui-scale: var(--urdu-scale, 1);
+  font-family: var(--font-text);
+  line-height: var(--urdu-line, 1.75);
+}
+/* English inside Urdu: a Surah's Latin name, the language button, a topic's English title. */
+.ui[lang='ur'] [lang='en'],
+.latin {
+  --ui-scale: 1;
+  font-family: var(--font-ui);
+}
+/* The same within a line of Urdu, whose size it would take over. */
+.ui[lang='ur'] :is(a, bdi)[lang='en'] {
+  font-size: calc(1em / var(--urdu-scale, 1));
+}
+/*
+ * Its signs reach far above and below the letters, in every font by another amount. A line has the
+ * height that holds them all, and moves to have them in its middle (quranLine in use-fonts.ts). So
+ * no sign touches the text above or below, and an element's box is where its signs are.
+ */
+.arabic {
+  margin-block: calc(var(--quran-shift, -0.158) * 1em) calc(var(--quran-shift, -0.158) * -1em);
+  font-family: var(--font-quran, AmiriQuran, serif);
+  font-weight: 400;
+  line-height: var(--quran-line, 2.765);
+}
+/* Words without pause signs. */
+.root-letters,
+.lemma,
+.verb-paradigm dd,
+.segments .arabic {
+  margin-block: calc(var(--quran-word-shift, -0.355) * 1em)
+    calc(var(--quran-word-shift, -0.355) * -1em);
+  line-height: var(--quran-word-line, 2.37);
 }
 .skip-link {
   position: fixed;
   top: -100px;
   inset-inline-start: 16px;
-  padding: 10px 20px;
-  border-radius: 12px;
-  background: var(--paper);
   z-index: 100;
+  padding: 10px 20px;
+  border-radius: 16px;
+  background: var(--paper);
+  font-size: calc(16px * var(--ui-scale));
 }
 .skip-link:focus {
   top: 12px;
 }
+
+/* The page: site header, content column and floating navigation. */
 .site-header {
-  height: 68px;
-  padding-inline: max(28px, calc((100vw - 1224px) / 2));
+  /* The study toolbar, which stays in view, begins over the last pixels of the header. */
+  position: relative;
+  z-index: 7;
   display: flex;
   align-items: center;
-  gap: 16px;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: var(--page-width);
+  height: var(--header-height);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
 }
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
+  font-size: calc(18px * var(--ui-scale));
+  color: var(--primary);
+  font-weight: 700;
   text-decoration: none;
-  font-size: 18px;
-  font-weight: 650;
-  line-height: 1.4;
+}
+.brand:focus-visible {
+  border-radius: 12px;
+  outline-offset: -2px;
+}
+.language-button.action {
+  min-height: 44px;
+  padding: 6px 16px;
+  border-bottom-width: 3px;
+  border-radius: 999px;
+  font-size: calc(15px * var(--ui-scale));
 }
 .brand-mark {
+  display: block;
   width: 44px;
   height: 44px;
-  display: block;
   object-fit: contain;
-  flex-shrink: 0;
 }
 .page-shell {
-  max-width: 1280px;
+  max-width: var(--page-width);
   margin: auto;
-  padding: 0 28px calc(132px + env(safe-area-inset-bottom));
+  padding: 0 var(--gutter) calc(var(--nav-space) + 34px + env(safe-area-inset-bottom));
 }
-.surah-heading {
+.page-title {
+  margin-bottom: 4px;
+  font-size: calc(24px * var(--ui-scale));
+  font-weight: 700;
+  line-height: 1.35;
+}
+.page-title[lang='ur'] {
+  line-height: var(--urdu-line, 1.75);
+}
+.bottom-nav[hidden] {
+  display: none;
+}
+.bottom-nav {
+  position: fixed;
+  z-index: 20;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 50%;
   display: flex;
+  gap: 4px;
+  max-width: calc(100% - 24px);
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: 0 8px 28px var(--shadow);
+  transform: translateX(-50%);
+}
+.bottom-nav button {
+  display: flex;
+  align-items: center;
   justify-content: center;
-  padding: 5px 0 18px;
+  gap: 8px;
+  min-width: 64px;
+  height: 50px;
+  padding-inline: 16px;
+  border-radius: 999px;
+  color: var(--muted);
 }
-.surah-heading h1 {
-  font-family: var(--font-quran, Amiri), serif;
-  font-size: calc(35px * var(--quran-scale, 1));
-  font-weight: 400;
-  line-height: calc(1.8 * var(--quran-line-scale, 1));
+.bottom-nav button.active {
+  min-width: 0;
+  background: var(--lime);
+  color: var(--primary);
 }
-.study-controls {
-  margin-bottom: 16px;
+.bottom-nav button:not(.active) {
+  flex-shrink: 0;
 }
-/* Surah/ayah selectors (and open filters) stay in view while reading a long chapter. */
+.nav-label {
+  margin: -0.5em -0.45em;
+  padding: 0.5em 0.45em;
+  overflow: hidden;
+  font-size: calc(15px * var(--ui-scale));
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bottom-nav button:not(.active) .nav-label {
+  display: none;
+}
+
+/*
+ * Controls. A raised edge (a thicker bottom border) marks what can be pressed; pressing pushes it
+ * down. .action is a filled button, .quiet its less important form.
+ */
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 9px 18px;
+  border: 1px solid var(--primary);
+  border-bottom: 4px solid var(--primary-edge);
+  border-radius: 16px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: calc(16px * var(--ui-scale));
+  font-weight: 500;
+}
+.action.quiet {
+  border-color: var(--edge);
+  background: var(--wash);
+  color: var(--primary);
+}
+.action:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.4;
+  cursor: default;
+}
+.action:active:not(:disabled, [aria-disabled='true']),
+.selector-chip:active:not(:disabled),
+.quran-word:active,
+.practice-option:active:not(:disabled),
+.back-button:active,
+.quick-practice:active,
+.topic-example:active {
+  transform: translateY(2px);
+}
+.round-button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--primary);
+}
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 18px 8px 14px;
+  border: 1px solid var(--edge);
+  border-bottom-width: 3px;
+  border-radius: 999px;
+  background: var(--wash);
+  color: var(--primary);
+  font-size: calc(17px * var(--ui-scale));
+  font-weight: 700;
+}
+.back-button[dir='rtl'],
+[dir='rtl'] > .back-button:not([dir]) {
+  padding: 8px 14px 8px 18px;
+}
+/* A search field: the icon, the input and a button to clear it. */
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 52px;
+  padding-inline: 14px 4px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--muted);
+}
+/* Browsers show the focus of a text field after a tap too, so it is quieter than other rings. */
+.search-field:focus-within {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  /* Safari on phones zooms the page into a smaller field. */
+  font-size: max(16px, calc(16px * var(--ui-scale)));
+  text-overflow: ellipsis;
+}
+.search-field input[dir='ltr'] {
+  font-family: var(--font-ui);
+  font-size: 16px;
+}
+.search-field input::-webkit-search-cancel-button {
+  display: none;
+}
+.icon-button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--primary);
+}
+/* A switch: the input lies invisible over the track, which draws it. */
+.switch-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  font-size: calc(16px * var(--ui-scale));
+  cursor: pointer;
+}
+.switch-row input {
+  position: absolute;
+  inset-inline-end: 0;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.switch-track {
+  position: relative;
+  flex-shrink: 0;
+  width: 52px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--muted);
+  pointer-events: none;
+  transition: background-color 0.15s;
+}
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--paper);
+  transition: transform 0.15s;
+}
+.switch-row input:checked + .switch-track {
+  background: var(--primary);
+}
+.switch-row input:checked + .switch-track::after {
+  background: var(--on-primary);
+  transform: translateX(22px);
+}
+[dir='rtl'] .switch-row input:checked + .switch-track::after {
+  transform: translateX(-22px);
+}
+.switch-row input:focus-visible + .switch-track {
+  outline: var(--ring);
+  outline-offset: 3px;
+}
+
+/* Study toolbar: the Surah and ayah in view, and the filters. It stays in view while reading. */
 .study-sticky {
   position: sticky;
   top: 0;
   z-index: 6;
   margin: -10px -6px 4px;
   padding: 10px 6px 0;
-  background: var(--bg);
+  background: var(--background);
 }
 .study-sticky::after {
   content: '';
@@ -389,47 +576,46 @@ p {
   inset-inline: 0;
   top: 100%;
   height: 10px;
-  background: linear-gradient(var(--bg), transparent);
+  background: linear-gradient(var(--background), transparent);
   pointer-events: none;
 }
-.study-sticky .filter-panel {
-  margin-top: 0;
-}
 .lesson-toolbar {
+  position: relative;
+  /* Above the fading edge, for the rings of its buttons. */
+  z-index: 1;
   display: flex;
   align-items: stretch;
-  gap: 10px;
-  width: 100%;
-  margin-bottom: 16px;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 .selector-chip {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
-  min-height: 64px;
-  border: 1px solid var(--line);
-  border-bottom-width: 3px;
-  border-radius: 18px;
-  background: var(--paper);
+  min-height: 66px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 24px;
+  background: var(--wash);
   text-align: start;
+}
+.selector-chip > svg {
+  color: var(--primary);
+}
+.selector-chip:disabled {
+  opacity: 0.6;
 }
 .collection-trigger {
   flex: 1;
-  padding: 10px 15px;
+  padding-inline: 16px 14px;
+  border-color: var(--border);
+  border-bottom-width: 3px;
+  background: var(--paper);
 }
-.collection-trigger:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-soft);
-}
-.selector-symbol {
-  display: grid;
-  place-items: center;
-  width: 37px;
-  height: 37px;
-  border-radius: 12px;
-  background: var(--mint);
-  color: var(--green);
+.ayah-selector {
+  flex-shrink: 0;
+  min-width: 84px;
 }
 .selector-copy {
   display: flex;
@@ -437,317 +623,161 @@ p {
   flex-direction: column;
   min-width: 0;
 }
-.selector-copy small,
-.ayah-selector > small {
+.selector-copy small {
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: calc(12px * var(--ui-scale));
   line-height: 1.5;
 }
+/* A box that cuts text off has room for the letters that reach out of their line. */
 .selector-copy strong {
+  margin: -0.5em -0.3em;
+  padding: 0.5em 0.3em;
   overflow: hidden;
+  font-size: calc(18px * var(--ui-scale));
+  font-weight: 700;
+  line-height: 1.45;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 15px;
-  font-weight: 650;
-  line-height: 1.65;
 }
-.ayah-selector {
-  position: relative;
-  display: flex;
-  flex: 0 0 88px;
-  flex-direction: column;
-  justify-content: center;
-  align-items: stretch;
-  gap: 0;
-  padding-block: 9px;
-  padding-inline: 12px 30px;
-  color: inherit;
-  cursor: pointer;
-}
-.ayah-selector:hover:not(:disabled),
-.ayah-selector[aria-expanded='true'] {
-  border-color: var(--line-strong);
-  background: var(--surface-soft);
-}
-.ayah-selector > strong {
-  min-height: 27px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 17px;
-  font-weight: 650;
-  line-height: 1.6;
-}
-.ayah-selector > svg {
-  position: absolute;
-  inset-inline-end: 10px;
-  bottom: 15px;
-  pointer-events: none;
-  color: var(--muted);
-}
-.ayah-picker:not([open]) {
-  display: none;
-}
-/* Wide screens: a popover anchored to the ayah chip (position set from the chip's rect). */
-.ayah-picker {
-  position: fixed;
-  inset: var(--ayah-picker-top, 96px) auto var(--ayah-picker-bottom, auto)
-    var(--ayah-picker-left, 16px);
-  z-index: 50;
-  width: var(--ayah-picker-width, min(360px, calc(100% - 32px)));
-  max-width: calc(100% - 32px);
-  max-height: var(--ayah-picker-max-height, min(460px, calc(100dvh - 32px)));
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  color: inherit;
-  background: var(--paper);
-  box-shadow: 0 16px 48px var(--shadow);
-  overflow: hidden;
-}
-.ayah-picker::backdrop {
-  background: transparent;
-}
-.ayah-picker-shell {
-  display: flex;
-  flex-direction: column;
-  max-height: inherit;
-}
-.ayah-picker-header {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-block: 8px 0;
-  padding-inline: 18px 8px;
-}
-.ayah-picker-header h2 {
-  font-size: 16px;
-  font-weight: 650;
-}
-.ayah-picker-header .icon-button {
-  width: 40px;
-  height: 40px;
-}
-.ayah-search {
-  flex: 0 0 auto;
-  min-width: 0;
-  min-height: 48px;
-  margin: 6px 14px 10px;
-  padding-inline: 13px;
-}
-.ayah-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
-  gap: 6px;
-  min-height: 0;
-  padding: 2px 14px 14px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar) transparent;
-}
-.ayah-grid button {
-  min-width: 0;
-  min-height: 44px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--green-strong);
-  font-size: 15px;
-  font-weight: 600;
+.ayah-selector strong {
+  font-size: calc(19px * var(--ui-scale));
   font-variant-numeric: tabular-nums;
-  line-height: 1;
 }
-.ayah-grid button:hover {
-  border-color: var(--line-strong);
-  background: var(--mint-strong);
-}
-.ayah-grid button:focus-visible {
-  outline-offset: 1px;
-}
-.ayah-grid button[aria-current='true'] {
-  border-color: var(--accent-fill);
-  background: var(--accent-fill);
-  color: var(--on-accent);
-}
-.ayah-no-match {
-  padding: 14px 18px 22px;
-  color: var(--muted);
-  font-size: 14px;
-  text-align: center;
+/* Nastaliq words reach below their line: raised, they stand in the middle of the chip. */
+.selector-chip:lang(ur) .selector-copy {
+  gap: 2px;
 }
 .filter-trigger {
   position: relative;
   display: flex;
-  align-self: center;
-  flex: 0 0 44px;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 46px;
-  border: 1px solid var(--line);
-  border-bottom-width: 3px;
-  border-radius: 15px;
+  flex-shrink: 0;
+  gap: 8px;
+  min-width: 48px;
+  margin-inline-start: auto;
+  border-radius: 24px;
   background: var(--paper);
-  color: var(--muted);
+  color: var(--primary);
+}
+/* On phones the button is the icon alone. */
+.filter-label {
+  display: none;
+  font-size: calc(16px * var(--ui-scale));
+  font-weight: 600;
 }
 .filter-trigger.active {
-  color: var(--green);
-  border-color: var(--line-strong);
-  background: var(--mint-strong);
+  background: var(--lime);
 }
 .active-filter-dot {
   position: absolute;
-  top: 7px;
-  inset-inline-end: 7px;
-  width: 6px;
-  height: 6px;
+  bottom: 14px;
+  left: calc(50% - 2.5px);
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: var(--green);
+  background: var(--primary);
 }
 .filter-panel {
-  padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
   background: var(--mint);
-  margin-top: 12px;
+}
+.filter-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* The height with the Reset button: nothing moves when that comes. */
+  min-height: 28px;
+}
+.filter-heading .filter-feedback {
+  margin-inline-start: auto;
+}
+/* Its text ends in line with the switch below, and it does not make the row higher. */
+.filter-heading .text-button {
+  margin-block: -8px;
+  margin-inline-end: -10px;
+}
+.filter-heading h2 {
+  font-size: calc(16px * var(--ui-scale));
+  font-weight: 600;
 }
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .filters button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
   min-width: 44px;
-  padding: 8px 15px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 999px;
   background: var(--paper);
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--ink);
+  font-size: calc(14px * var(--ui-scale));
 }
 .filters button.active {
-  color: var(--on-accent);
-  background: var(--accent-fill);
-  border-color: var(--accent-fill);
+  background: var(--primary);
+  color: var(--on-primary);
 }
-.meaning-toggle {
-  display: flex;
-  align-items: center;
-  position: relative;
-  gap: 9px;
-  min-height: 44px;
-  margin-top: 8px;
-  font-size: 14px;
-  color: var(--muted);
-  cursor: pointer;
-}
-.meaning-toggle input {
-  position: absolute;
-  opacity: 0;
-  width: 36px;
-  height: 26px;
-  cursor: pointer;
-}
-.toggle-track {
-  display: block;
-  flex-shrink: 0;
-  position: relative;
-  width: 34px;
-  height: 20px;
-  border-radius: 12px;
-  background: var(--track);
-  transition: background 0.15s;
-}
-.toggle-track:after {
-  content: '';
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--knob);
-  transition:
-    transform 0.15s,
-    background 0.15s;
-}
-.toggle-track,
-.toggle-track:after {
-  pointer-events: none;
-}
-.meaning-toggle input:checked + .toggle-track,
-.layout-switch input:checked + .toggle-track {
-  background: var(--accent-fill);
-}
-.meaning-toggle input:checked + .toggle-track:after,
-.layout-switch input:checked + .toggle-track:after {
-  transform: translateX(-14px);
-  background: var(--knob-on);
-}
-.meaning-toggle input:focus-visible + .toggle-track,
-.layout-switch input:focus-visible + .toggle-track {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
-}
+/* How many words match: in the open panel, and with a way out when the panel is closed. */
 .filter-feedback {
+  color: var(--muted);
+  font-size: calc(14px * var(--ui-scale));
+}
+.filter-feedback.empty {
+  color: var(--amber);
+}
+.filter-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 14px;
-  margin-bottom: 16px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  margin-bottom: 14px;
+  padding: 4px 6px 4px 16px;
+  border-radius: 16px;
   background: var(--mint);
-  color: var(--text-soft);
-  font-size: 13px;
 }
-.filter-feedback.empty {
-  background: var(--warn-bg);
-  color: var(--warn-text);
-  border-color: var(--warn-line);
+.filter-summary[dir='rtl'] {
+  padding: 4px 16px 4px 6px;
 }
-.filter-feedback button {
+.text-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 44px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  color: var(--primary);
+  font-size: calc(15px * var(--ui-scale));
+  font-weight: 600;
 }
+
+/* Study: the reading column, and from 1024px the word panel beside it. Once the reader has moved the
+   divider, use-split-width.ts sets the columns. */
 .study-layout {
   --split-gap: 24px;
-  --detail-width: 370px;
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--detail-width);
+  grid-template-columns: minmax(0, 1fr) 370px;
   gap: var(--split-gap);
   align-items: start;
 }
-/* A user-chosen split: the panel share of the shared width, re-clamped as the window resizes.
-   Minimums mirror minDetailWidth / minReadingWidth in use-split-width.ts. */
-.study-layout[data-split] {
-  --detail-width: clamp(
-    280px,
-    calc(var(--split-fraction) * (100% - var(--split-gap))),
-    calc(100% - var(--split-gap) - 420px)
-  );
-}
+/* The space that use-ayah-heights.ts makes above the text must not merge with the toolbar's margin. */
 .reading-column {
+  display: flow-root;
   min-width: 0;
 }
-/* The splitter fills the gap between the reading column and the word panel (inline end). */
+/* The splitter fills the gap before the word panel, which has the second column. */
 .split-handle {
   position: absolute;
+  grid-area: 1 / 2;
   inset-block: 0;
-  inset-inline-end: var(--detail-width);
+  inset-inline-start: calc(-1 * var(--split-gap));
   z-index: 2;
   width: var(--split-gap);
   cursor: col-resize;
@@ -767,2032 +797,188 @@ p {
 }
 .split-grip {
   position: sticky;
-  top: calc(50dvh - 28px);
+  top: calc(var(--screen) / 2 - 28px);
   display: block;
   width: 6px;
   height: 56px;
   margin: 24px auto 0;
   border-radius: 3px;
-  background: var(--grip);
+  background: var(--muted);
   transition:
     background-color 0.15s,
     transform 0.15s;
 }
-.split-handle:hover::before,
-.split-handle:focus-visible::before {
-  background: var(--grip);
+.split-handle:hover::before {
+  background: var(--edge);
 }
 .split-handle:hover .split-grip {
-  background: var(--grip-hover);
+  background: var(--primary);
 }
 .split-handle[data-dragging]::before {
-  background: var(--green);
+  background: var(--primary);
 }
 .split-handle[data-dragging] .split-grip {
-  background: var(--green);
+  background: var(--primary);
   transform: scaleX(1.25);
 }
-.split-handle:focus-visible {
-  outline: none;
-}
-.split-handle:focus-visible .split-grip {
-  background: var(--green);
-  outline: 3px solid var(--focus);
+.split-grip:focus-visible {
+  background: var(--primary);
+  outline: var(--ring);
   outline-offset: 3px;
 }
-html.split-dragging,
-html.split-dragging * {
-  cursor: col-resize !important;
-  user-select: none !important;
-  -webkit-user-select: none !important;
+/* Over everything until it is let go: nothing else reacts to the pointer. (A rule for all elements
+   would take Safari half a second in Al-Baqarah.) */
+.split-handle[data-dragging]::after {
+  content: '';
+  position: fixed;
+  inset: 0;
 }
-.reading-card {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  overflow: hidden;
-}
+
+/* Ayahs. Word by word, each is a card of word blocks; as plain text a line divides them. */
 .ayah {
-  padding: 20px 22px 25px;
-  border-bottom: 1px solid var(--line-soft);
-  scroll-margin-top: calc(var(--sticky-height, 0px) + 12px);
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--paper);
+}
+.ayah + .ayah {
+  margin-top: 16px;
 }
 /* Long chapters (Al-Baqarah: 286 ayahs, 6,116 words) skip layout and paint off screen. The
    placeholder height is estimated from the ayah's word count; reading.tsx sets the variables. */
-.reading-card.windowed .ayah {
-  content-visibility: auto;
-  contain-intrinsic-size: auto
-    calc(var(--ayah-base, 200px) + var(--ayah-words, 10) * var(--word-block, 25px));
+@supports (contain-intrinsic-size: auto 1px) {
+  .reading-card.windowed .ayah {
+    content-visibility: auto;
+    contain-intrinsic-size: auto
+      calc(var(--ayah-base, 200px) + var(--ayah-words, 10) * var(--word-block, 25px));
+  }
 }
+.ayah,
 .plain-ayah,
 .plain-word,
 .quran-word {
   scroll-margin-top: calc(var(--sticky-height, 0px) + 12px);
 }
-.ayah:last-child {
-  border-bottom: 0;
-}
 .ayah-heading {
   display: flex;
   align-items: center;
+  gap: 8px;
   margin-bottom: 12px;
+  color: var(--muted);
+  font-size: calc(12px * var(--ui-scale));
+  font-weight: 400;
 }
 .ayah-number {
-  display: inline-grid;
+  display: grid;
   place-items: center;
-  flex-shrink: 0;
-  width: 27px;
-  height: 27px;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: var(--mint);
-  color: var(--muted);
-  font-size: 12px;
+  min-width: 34px;
+  height: 30px;
+  padding-inline: 6px;
+  border-radius: 10px;
+  background: var(--wash);
+  color: var(--ink);
+  font-size: calc(13px * var(--ui-scale));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 .ayah-words {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
-  gap: 9px;
+  gap: 8px;
 }
 .quran-word {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  max-width: 100%;
-  min-width: 82px;
-  padding: 0 12px 11px;
-  border: 1px solid var(--line);
-  border-bottom: 3px solid var(--line);
-  border-radius: 17px;
-  background: var(--surface);
-  transition:
-    background 0.14s,
-    border-color 0.14s,
-    transform 0.14s;
-}
-.quran-word:hover {
-  background: var(--mint);
-  border-color: var(--line-strong);
-  transform: translateY(-1px);
-}
-.quran-word:active {
-  transform: translateY(1px);
+  min-width: 84px;
+  max-width: min(100%, calc(208px * var(--quran-text-scale, 1)));
+  padding: 4px 11px 10px;
+  border: 1px solid var(--border);
+  border-bottom-width: 4px;
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
 }
 .quran-word .arabic {
-  font-size: calc(31px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
-  line-height: calc(2.35 * var(--quran-line-scale, 1));
-  white-space: nowrap;
-  color: var(--text);
+  /* The longest words (4.3 em) fit into the narrowest phones in the largest size, too. Where a sign
+     stands before one of them (4:24), a new line can begin after it. */
+  font-size: min(calc(31px * var(--quran-scale, 1) * var(--quran-text-scale, 1)), 17vw);
+  text-align: center;
 }
 .word-meaning {
-  font-family: var(--font-urdu-gloss, Nastaliq), serif;
-  font-size: calc(12px * var(--urdu-scale, 1));
-  line-height: max(2.6, var(--urdu-line-height, 0));
-  white-space: nowrap;
-  color: var(--muted);
-  padding-bottom: 5px;
+  max-width: 180px;
+  margin-bottom: 6px;
+  font-size: calc(15px * var(--urdu-scale, 1));
+  text-align: center;
 }
+/* The word type, at the bottom of the block: names green, verbs blue, particles amber. */
 .word-kind {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: calc(10px * var(--urdu-scale, 1));
-  line-height: calc(1.9 * var(--urdu-line-scale, 1));
-  color: var(--noun);
-  margin-top: 5px;
-  white-space: nowrap;
+  width: 100%;
+  margin-top: auto;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: calc(13px * var(--urdu-scale, 1));
+  text-align: center;
 }
-.word-kind i {
-  width: 4px;
-  height: 4px;
-  background: currentColor;
-  border-radius: 50%;
+.word-kind,
+.pos-badge {
+  background: var(--wash);
+  color: var(--primary);
 }
-.verb .word-kind {
-  color: var(--verb);
+.word-kind.verb,
+.pos-badge.verb {
+  background: var(--blue-wash);
+  color: var(--blue);
 }
-.particle .word-kind {
-  color: var(--particle);
-}
-.pronoun .word-kind {
-  color: var(--pronoun);
+.word-kind.particle,
+.pos-badge.particle {
+  background: var(--amber-wash);
+  color: var(--amber);
 }
 .quran-word.selected {
-  background: var(--selected);
-  border-color: var(--line-strong);
+  border-color: var(--primary);
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1px var(--primary);
 }
-.quran-word.selected .arabic {
-  color: var(--green-strong);
-}
-.quran-word.selected .word-meaning {
-  color: var(--green-strong);
-}
-.quran-word.matched {
-  box-shadow: inset 0 -3px var(--gold-line);
-}
-.quran-word.unmatched {
-  background: var(--surface-soft);
-  border-color: var(--line-soft);
-}
-.quran-word.unmatched .word-meaning {
-  color: var(--muted);
+/* A word-type filter dims the other words, so the ayah stays complete. The frame of the selected
+   word stays clear. */
+.quran-word.unmatched:not(.selected, :focus-visible),
+.quran-word.unmatched.selected:not(:focus-visible) > * {
+  opacity: 0.5;
 }
 .ayah-translation {
-  margin-top: 19px;
-  max-inline-size: 62em;
-  font-size: calc(15px * var(--urdu-scale, 1) * var(--translation-text-scale, 1));
-  color: var(--text-soft);
-  line-height: calc(2.1 * var(--urdu-line-scale, 1));
-}
-/* Naskh reads smaller than Latin at the same size: lift the small Urdu interface labels. */
-.field-label.ui[lang='ur'],
-.detail-topline.ui[lang='ur'] {
-  font-size: 14px;
-}
-.detail-section h3.ui[lang='ur'] {
-  font-size: 19px;
-}
-.detail-section .grammar-fact h3.ui[lang='ur'] {
-  font-size: 15px;
-}
-.related-words small.ui[lang='ur'],
-.detail-navigation.ui[lang='ur'] small {
-  font-size: 13px;
-}
-.detail-navigation.ui[lang='ur'] button {
-  font-size: 15px;
-}
-.word-detail {
-  position: sticky;
-  top: calc(var(--sticky-height, 0px) + 12px);
-  max-height: calc(100dvh - var(--sticky-height, 84px) - 108px);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: var(--paper);
-  min-height: 400px;
-  min-width: 0;
-}
-.detail-header {
-  padding: 18px 23px 19px;
-  border-bottom: 1px solid var(--line-soft);
-  flex-shrink: 0;
-}
-.detail-topline {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--quiet);
-  font-size: 12px;
-  min-height: 28px;
-  gap: 8px;
-}
-.word-location {
-  margin-inline-start: 10px;
-  color: var(--quiet);
-  border: 1px solid var(--line);
-  padding: 1px 5px;
-  border-radius: 4px;
-}
-.detail-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 2px;
-}
-.detail-title h2 {
-  font-size: calc(40px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
-  line-height: calc(2 * var(--quran-line-scale, 1));
-  font-weight: 400;
-}
-.pos-badge {
-  display: inline-block;
-  font-size: calc(12px * var(--urdu-scale, 1));
-  line-height: calc(1.7 * var(--urdu-line-scale, 1));
-  border-radius: 4px;
-  padding: 3px 8px;
-  color: var(--noun);
-  background: var(--noun-bg);
-}
-.pos-badge.verb {
-  color: var(--verb);
-  background: var(--verb-bg);
-}
-.pos-badge.particle {
-  color: var(--particle);
-  background: var(--particle-bg);
-}
-.pos-badge.pronoun {
-  color: var(--pronoun);
-  background: var(--pronoun-bg);
-}
-.detail-translation {
-  font-family: var(--font-urdu-gloss, Nastaliq), serif;
-  font-size: calc(15px * var(--urdu-scale, 1));
-  line-height: max(2.8, var(--urdu-line-height, 0));
-  color: var(--muted);
-}
-.detail-scroll {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar) transparent;
-  flex: 1;
-  padding: 0 23px;
-}
-.detail-section {
-  padding: 21px 0;
-  border-bottom: 1px solid var(--line-soft);
-  font-size: calc(15px * var(--urdu-scale, 1));
-  line-height: calc(2 * var(--urdu-line-scale, 1));
-}
-.detail-section:last-child {
-  border-bottom: 0;
-}
-.detail-section h3 {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 17px;
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-.detail-section h3 small {
-  font-size: 12px;
-  color: var(--quiet);
-  font-weight: 400;
-}
-.root-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 15px;
-  padding: 12px 15px;
-  background: var(--surface);
-  border-radius: 7px;
-  margin-bottom: 18px;
-}
-.root-pair:last-child {
-  margin-bottom: 0;
-}
-/* Grammar at a glance: sentence role (i'rab) and word formation, first in the panel. */
-.grammar-summary {
-  display: grid;
-  gap: 12px;
-}
-.grammar-fact {
-  padding: 10px 14px;
-  border-inline-start: 3px solid var(--line-strong);
-  border-radius: 4px;
-  background: var(--surface);
-}
-.grammar-fact.syntax-fact {
-  border-inline-start-color: var(--green);
-  background: var(--mint);
-}
-.detail-section .grammar-fact h3 {
-  margin-bottom: 2px;
-  font-size: 13px;
-  color: var(--text-soft);
-}
-.root-pair > div + div {
-  border-inline-start: 1px solid var(--line);
-  padding-inline-start: 15px;
-}
-.field-label {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-}
-.root-pair strong {
-  display: block;
-  font-size: 23px;
-  font-weight: 400;
-  line-height: 1.8;
-}
-.detail-section .muted-note {
-  font-size: 13px;
-  color: var(--muted);
-  margin-top: 8px;
-  line-height: calc(2 * var(--urdu-line-scale, 1));
-}
-.root-meaning h3 {
-  font-size: 14px;
-}
-.verb-section {
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-line);
-  padding: 15px;
-  border-radius: 7px;
-  margin: 3px 0 0;
-}
-.verb-section .baab-title {
-  font-size: 23px;
-  color: var(--verb);
-  margin: 1px 0 0;
-  font-weight: 500;
-}
-.verb-section p {
-  font-size: 14px;
-}
-.verb-paradigm {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin: 15px 0;
-  padding: 12px 0;
-  border-top: 1px solid var(--warn-line);
-  border-bottom: 1px solid var(--warn-line);
-}
-.verb-paradigm dt {
-  font-size: 12px;
-  color: var(--warn-text);
-}
-.verb-paradigm dd {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 400;
-  line-height: 1.85;
-}
-.verb-paradigm .pattern {
-  grid-column: 1/-1;
-}
-.segments {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.segments button {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  flex: 1;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  min-width: 84px;
-  background: var(--surface-soft);
-  min-height: 70px;
-}
-.segments button > span {
-  font-size: 25px;
-  line-height: 1.8;
-}
-.segments small {
-  font-size: 11px;
-  color: var(--quiet);
-}
-.segments button.active {
-  border-color: var(--line-strong);
-  background: var(--mint);
-}
-.segment-explanation {
-  padding: 10px 12px;
-  background: var(--surface);
-  border-radius: 6px;
-  font-size: 13px;
-  margin-top: 12px;
-}
-.text-button {
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  color: var(--green);
-  font-size: 13px;
-  min-height: 44px;
-  padding: 4px 0;
-}
-.detail-section .text-button {
-  margin-top: 5px;
-}
-.related-words {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.related-words button {
-  display: flex;
-  flex-direction: column;
-  padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  min-height: 53px;
-  background: var(--surface);
-}
-.related-words button span {
-  font-size: 20px;
-  line-height: 1.8;
-}
-.related-words small {
-  font-size: 11px;
-  color: var(--quiet);
-}
-.detail-navigation {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 17px;
-  background: var(--surface-soft);
-  border-top: 1px solid var(--line-soft);
-  flex-shrink: 0;
-  font-size: 16px;
-  color: var(--muted);
-}
-.detail-navigation button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 44px;
-  min-width: 80px;
-  font-size: 14px;
-}
-.detail-navigation small {
-  font-size: 12px;
-  color: var(--quiet);
-}
-.icon-button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
-  color: var(--quiet);
-}
-.icon-button:hover {
-  background: var(--mint);
-}
-.detail-topline.ui {
-  font-size: 12px;
-}
-.detail-section > h3.ui,
-.root-meaning h3.ui {
-  font-size: 14px;
-  margin-bottom: 10px;
-}
-.detail-navigation.ui button {
-  min-width: 90px;
-  font-size: 13px;
-}
-.detail-navigation button:disabled {
-  color: var(--text-disabled);
-  opacity: 0.6;
-}
-.settings-view {
-  max-width: 680px;
-  margin-inline: auto;
-}
-.settings-card {
-  padding: 25px;
-  margin-bottom: 16px;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: var(--paper);
-}
-.settings-card h2 {
-  font-size: 18px;
-  font-weight: 650;
-}
-.settings-card p {
-  margin-top: 10px;
-  color: var(--muted);
-  font-size: 14px;
-}
-.language-options {
-  display: flex;
-  gap: 12px;
-  margin-top: 22px;
-}
-.language-options button {
-  flex: 1;
-  min-height: 52px;
-  border: 1px solid var(--line);
-  border-bottom-width: 3px;
-  border-radius: 14px;
-  background: var(--field);
-  font-size: 16px;
-}
-.theme-options button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 0;
-  padding-inline: 8px;
-}
-.language-options button[aria-pressed='true'] {
-  color: var(--on-accent);
-  background: var(--accent-fill);
-  border-color: var(--accent-edge);
-}
-.settings-card .settings-error {
-  color: var(--danger);
-}
-.load-state {
-  padding: 65px 20px;
-  margin-top: 12px;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: var(--paper);
-  text-align: center;
-}
-.load-state h2 {
-  font-size: 21px;
-  font-weight: 550;
-}
-.load-state p {
-  margin: 12px 0 20px;
-  color: var(--muted);
-  font-size: 15px;
-}
-.primary-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-height: 48px;
-  padding: 10px 22px;
-  border: 1px solid var(--accent-edge);
-  border-bottom-width: 3px;
-  border-radius: 15px;
-  background: var(--accent-fill);
-  color: var(--on-accent);
-  font-size: 14px;
-  font-weight: 600;
-}
-.primary-button:hover:not(:disabled) {
-  background: var(--accent-hover);
-}
-.primary-button:disabled {
-  background: var(--disabled-bg);
-  border-color: var(--disabled-line);
-  color: var(--quiet);
-}
-.load-state .primary-button {
-  margin-top: 20px;
-}
-.loading-line {
-  height: 3px;
-  width: 130px;
-  background: var(--grip);
-  margin: 0 auto 24px;
-  animation: pulse 1.2s infinite alternate;
-}
-@keyframes pulse {
-  to {
-    opacity: 0.35;
-  }
-}
-.bottom-nav {
-  position: fixed;
-  z-index: 20;
-  left: 50%;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  max-width: calc(100% - 24px);
-  padding: 7px;
-  border: 1px solid var(--line);
-  border-radius: 28px;
-  background: var(--nav-bg);
-  box-shadow:
-    0 7px 30px var(--shadow-soft),
-    0 2px 0 var(--line-soft);
-  backdrop-filter: blur(12px);
-}
-.bottom-nav button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  flex: 0 0 auto;
-  min-width: 54px;
-  min-height: 50px;
-  padding: 10px 16px;
-  border-radius: 20px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 650;
-}
-.bottom-nav button:hover:not(:disabled) {
-  background: var(--mint);
-}
-.bottom-nav button:disabled {
-  cursor: not-allowed;
-  opacity: 0.4;
-}
-.bottom-nav button.active {
-  background: var(--selected);
-  color: var(--green-strong);
-}
-.bottom-nav button:not(.active) .nav-label {
-  display: none;
-}
-.bottom-nav .nav-label {
-  white-space: nowrap;
-}
-.word-sheet:not([open]),
-.catalog-dialog:not([open]) {
-  display: none;
-}
-.word-sheet,
-.catalog-dialog {
-  z-index: 50;
-  color: inherit;
-  border: 0;
-  padding: 0;
-  background: var(--paper);
-  box-shadow: 0 12px 60px var(--shadow);
-  overflow: hidden;
-}
-.word-sheet::backdrop,
-.catalog-dialog::backdrop {
-  background: var(--backdrop);
-  backdrop-filter: blur(3px);
-}
-.word-sheet {
-  position: fixed;
-  inset: auto 0 0;
-  margin: 0;
-  width: 100%;
-  max-width: none;
-  max-height: 92dvh;
-  border-radius: 25px 25px 0 0;
-}
-.sheet-content {
-  display: flex;
-  flex-direction: column;
-  height: 90dvh;
-  max-height: 92dvh;
-  overflow: hidden;
-  padding-bottom: env(safe-area-inset-bottom);
-}
-.sheet-handle {
-  display: block;
-  flex-shrink: 0;
-  width: 34px;
-  height: 4px;
-  margin: 9px auto 0;
-  border-radius: 2px;
-  background: var(--grip);
-}
-.catalog-dialog {
-  width: min(480px, calc(100% - 32px));
-  max-height: min(740px, calc(100dvh - 48px));
-  border: 1px solid var(--line);
-  border-radius: 26px;
-}
-.catalog-shell {
-  display: flex;
-  flex-direction: column;
-  max-height: min(738px, calc(100dvh - 50px));
-}
-.catalog-header {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 15px 18px 8px 22px;
-}
-.catalog-header h2 {
-  font-size: 19px;
-  font-weight: 650;
-}
-.catalog-modes {
-  display: flex;
-  flex-shrink: 0;
-  gap: 5px;
-  margin: 4px 20px 14px;
-  padding: 5px;
-  border-radius: 15px;
-  background: var(--mint);
-}
-.catalog-modes button {
-  flex: 1;
-  min-height: 44px;
-  border-radius: 11px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 600;
-}
-.catalog-modes button[aria-pressed='true'] {
-  color: var(--green);
-  background: var(--paper);
-  box-shadow: 0 2px 4px var(--shadow-soft);
-}
-.catalog-list {
-  min-height: 0;
-  padding: 0 20px 20px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar) transparent;
-}
-.topic-search.catalog-search {
-  flex: 0 0 auto;
-  min-width: 0;
-  margin: 0 20px 12px;
-}
-.catalog-search input {
-  font-size: 16px;
-}
-.catalog-entry {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 66px;
-  padding: 9px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 16px;
-  text-align: start;
-  color: var(--green);
-  background: var(--mint);
-}
-.catalog-entry + .catalog-entry {
-  margin-top: 4px;
-}
-.catalog-entry:hover {
-  background: var(--mint-strong);
-}
-.catalog-entry:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 1px;
-}
-.catalog-entry.is-suggested {
-  border-color: var(--accent-line);
-  box-shadow: 0 0 0 2px var(--selected);
-}
-.catalog-entry > svg {
-  flex-shrink: 0;
-  color: var(--green-strong);
-}
-.catalog-number {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: var(--selected);
-  color: var(--green-strong);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.catalog-entry[aria-current='true'] .catalog-number {
-  background: var(--accent-fill);
-  color: var(--on-accent);
-}
-.catalog-arabic {
-  flex-shrink: 0;
-  max-width: 40%;
-  font-family: Naskh, serif;
-  font-size: 20px;
-  line-height: 1.5;
-  color: var(--green-strong);
-}
-.catalog-jump {
-  flex-shrink: 0;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--accent-fill);
-  color: var(--on-accent);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.catalog-empty {
-  display: grid;
-  gap: 6px;
-  padding: 28px 12px;
-  text-align: center;
-}
-.catalog-empty p {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--green);
-}
-.catalog-empty small {
-  font-size: 13px;
-  color: var(--muted);
-}
-.catalog-entry-copy {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  gap: 3px;
-}
-.catalog-entry-copy strong {
-  font-size: 15px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.catalog-entry-copy strong[lang='ar'] {
-  font-family: Naskh, serif;
-  font-size: 19px;
-  line-height: 1.5;
-}
-.catalog-entry-copy small {
-  overflow: hidden;
-  font-size: 12px;
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.practice-card {
-  max-width: 690px;
-  margin: 6px auto 0;
-  padding: 27px;
-  border: 1px solid var(--line);
-  border-bottom-width: 3px;
-  border-radius: 25px;
-  background: var(--paper);
-}
-.practice-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.practice-header h2 {
-  flex: 1;
-  min-width: 0;
-  font-size: 19px;
-  font-weight: 650;
-}
-.practice-mark {
-  display: grid;
-  place-items: center;
-  width: 43px;
-  height: 43px;
-  flex-shrink: 0;
-  border: 1px solid var(--warn-line);
-  border-radius: 15px;
-  background: var(--warn-bg-strong);
-  color: var(--warn-text);
-  transform: rotate(-5deg);
-}
-.practice-count {
-  display: flex;
-  align-items: center;
-  color: var(--quiet);
-  font-size: 13px;
-  white-space: nowrap;
-}
-.practice-progress {
-  height: 7px;
-  overflow: hidden;
-  margin-top: 24px;
-  border-radius: 6px;
-  background: var(--mint);
-}
-.practice-progress > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--progress);
-  transition: width 0.2s ease;
-}
-.practice-prompt {
-  margin: 28px 0 23px;
-  font-family: var(--font-urdu, Naskh), serif;
-  font-size: calc(24px * var(--urdu-scale, 1));
-  font-weight: 500;
-  line-height: calc(2 * var(--urdu-line-scale, 1));
-}
-.practice-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 11px;
-}
-.practice-option {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-width: 0;
-  min-height: 94px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-bottom-width: 3px;
-  border-radius: 18px;
-  background: var(--surface);
-  color: var(--text-soft);
-  font-family: var(--font-urdu, Naskh), serif;
-  font-size: calc(21px * var(--urdu-scale, 1));
-  line-height: calc(1.9 * var(--urdu-line-scale, 1));
-}
-.practice-option[lang='ar'] {
-  font-family: var(--font-quran, Amiri), serif;
-  font-size: calc(29px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
-  line-height: calc(2.1 * var(--quran-line-scale, 1));
-}
-.practice-option:hover:not(:disabled) {
-  border-color: var(--line-strong);
-  background: var(--mint);
-}
-.practice-option.selected {
-  border-color: var(--green);
-  background: var(--mint-strong);
-  box-shadow: inset 0 0 0 1px var(--green);
-}
-/* After checking: the learner's wrong pick is marked, distinct from the correct answer. */
-.practice-option.incorrect {
-  border-color: var(--danger-line);
-  background: var(--danger-bg);
-  color: var(--danger);
-  box-shadow: none;
-}
-.practice-option.correct {
-  border-color: var(--success-line);
-  background: var(--selected);
-  color: var(--success);
-  box-shadow: none;
-}
-.practice-option:disabled {
-  opacity: 1;
-}
-.practice-feedback {
-  margin-top: 22px;
-  padding: 15px 18px;
-  border: 1px solid var(--line);
-  border-radius: 17px;
-  background: var(--mint);
-  color: var(--green-strong);
-}
-.practice-feedback.retry {
-  border-color: var(--warn-line);
-  background: var(--warn-bg);
-  color: var(--warn-text);
-}
-.practice-feedback strong {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.practice-feedback p {
-  margin-top: 9px;
-  font-family: var(--font-urdu, Naskh), serif;
-  font-size: calc(16px * var(--urdu-scale, 1));
-  line-height: calc(2 * var(--urdu-line-scale, 1));
-}
-.practice-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 26px;
-}
-.practice-actions .primary-button {
-  min-width: 150px;
-}
-.practice-card[dir='rtl'] .practice-actions .primary-button svg {
-  transform: scaleX(-1);
-}
-.practice-complete {
-  padding: 42px 0 15px;
-  text-align: center;
-}
-.completion-mark {
-  display: grid;
-  place-items: center;
-  width: 76px;
-  height: 76px;
-  margin: 0 auto 23px;
-  border-radius: 28px;
-  background: var(--mint-strong);
-  color: var(--success-mark);
-}
-.practice-complete h3 {
-  font-size: 23px;
-  font-weight: 600;
-}
-.practice-complete p {
-  margin: 12px 0 26px;
-  color: var(--muted);
-  font-size: 15px;
-}
-@media (min-width: 1440px) {
-  .study-layout {
-    --split-gap: 28px;
-    --detail-width: 390px;
-  }
-}
-@media (max-width: 1023px) {
-  .page-shell {
-    max-width: 850px;
-  }
-  .study-layout {
-    display: block;
-  }
-  .word-sheet .detail-header {
-    padding: 1px 24px 14px;
-  }
-  .word-sheet .detail-topline {
-    min-height: 44px;
-  }
-  .word-sheet .detail-title {
-    margin-top: -5px;
-  }
-  .word-sheet .detail-title h2 {
-    /* Capped by the sheet width so the largest Quran text size keeps long words on one line. */
-    font-size: min(calc(39px * var(--quran-text-scale, 1)), 17vw);
-    line-height: 1.9;
-  }
-  .word-sheet .detail-scroll {
-    padding-inline: 24px;
-  }
-  .word-sheet .detail-navigation {
-    padding: 8px 18px;
-  }
-  .detail-section {
-    padding-block: 19px;
-  }
-  .root-pair {
-    margin-bottom: 16px;
-  }
-  .detail-translation {
-    line-height: 2.5;
-  }
-}
-@media (max-width: 600px) {
-  body {
-    font-size: 16px;
-  }
-  .site-header {
-    height: 61px;
-    padding-inline: 16px;
-  }
-  .brand {
-    font-size: 17px;
-    gap: 9px;
-  }
-  .brand-mark {
-    width: 40px;
-    height: 40px;
-  }
-  .page-shell {
-    padding-inline: 14px;
-    padding-bottom: calc(128px + env(safe-area-inset-bottom));
-  }
-  .surah-heading {
-    padding: 2px 0 14px;
-  }
-  .surah-heading h1 {
-    font-size: 30px;
-    line-height: 1.7;
-  }
-  .lesson-toolbar {
-    gap: 8px;
-    margin-bottom: 14px;
-  }
-  .selector-chip {
-    min-height: 62px;
-    border-radius: 16px;
-    gap: 8px;
-  }
-  .collection-trigger {
-    padding-inline: 11px;
-  }
-  .selector-symbol {
-    width: 30px;
-    height: 34px;
-    border-radius: 10px;
-  }
-  .selector-symbol svg {
-    width: 18px;
-  }
-  .selector-copy strong {
-    font-size: 13px;
-  }
-  .selector-copy small,
-  .ayah-selector > small {
-    font-size: 10px;
-  }
-  .ayah-selector {
-    padding-inline: 11px 28px;
-  }
-  .filter-panel {
-    padding: 11px;
-  }
-  .filters {
-    gap: 5px;
-  }
-  .filters button {
-    padding-inline: 11px;
-    font-size: 12px;
-  }
-  .meaning-toggle {
-    font-size: 13px;
-  }
-  .filter-feedback {
-    padding-inline: 11px;
-    font-size: 12px;
-  }
-  .study-controls {
-    margin-bottom: 14px;
-  }
-  .reading-card {
-    border-radius: 20px;
-  }
-  .ayah {
-    padding: 17px 12px 21px;
-    scroll-margin-top: 12px;
-  }
-  .ayah-heading {
-    margin-bottom: 11px;
-  }
-  .ayah-number {
-    width: 25px;
-    height: 25px;
-    font-size: 11px;
-  }
-  .ayah-words {
-    gap: 8px;
-  }
-  .quran-word {
-    min-width: 73px;
-    padding: 0 10px 10px;
-    border-radius: 15px;
-  }
-  .quran-word .arabic {
-    font-size: calc(29px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
-    line-height: calc(2.4 * var(--quran-line-scale, 1));
-  }
-  .word-meaning {
-    font-size: calc(11px * var(--urdu-scale, 1));
-    line-height: max(2.7, var(--urdu-line-height, 0));
-  }
-  .word-kind {
-    font-size: calc(10px * var(--urdu-scale, 1));
-    gap: 4px;
-    margin-top: 4px;
-  }
-  .ayah-translation {
-    margin-top: 17px;
-    font-size: calc(14px * var(--urdu-scale, 1) * var(--translation-text-scale, 1));
-    line-height: calc(2.1 * var(--urdu-line-scale, 1));
-  }
-  .word-sheet .detail-header,
-  .word-sheet .detail-scroll {
-    padding-inline: 22px;
-  }
-  .detail-title .pos-badge {
-    font-size: calc(12px * var(--urdu-scale, 1));
-  }
-  .settings-card {
-    padding: 21px;
-  }
-  .settings-card p {
-    font-size: 13px;
-  }
-  .load-state {
-    padding: 45px 16px;
-  }
-  .catalog-dialog {
-    position: fixed;
-    inset: auto 0 0;
-    width: 100%;
-    max-width: none;
-    max-height: 88dvh;
-    margin: 0;
-    border-radius: 25px 25px 0 0;
-    border-bottom: 0;
-  }
-  .catalog-shell {
-    max-height: 88dvh;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .ayah-picker {
-    inset: auto 0 0;
-    width: 100%;
-    max-width: none;
-    max-height: 80dvh;
-    border-bottom: 0;
-    border-radius: 25px 25px 0 0;
-    box-shadow: 0 12px 60px var(--shadow);
-  }
-  .ayah-picker::backdrop {
-    background: var(--backdrop);
-    backdrop-filter: blur(3px);
-  }
-  .ayah-picker-shell {
-    max-height: 80dvh;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .ayah-picker-shell::before {
-    content: '';
-    flex-shrink: 0;
-    width: 34px;
-    height: 4px;
-    margin: 9px auto 0;
-    border-radius: 2px;
-    background: var(--grip);
-  }
-  .ayah-search input {
-    font-size: 16px;
-  }
-  .catalog-header {
-    padding-inline: 20px 14px;
-  }
-  .catalog-modes {
-    margin-inline: 16px;
-  }
-  .catalog-list {
-    padding-inline: 16px;
-  }
-  .topic-search.catalog-search {
-    margin-inline: 16px;
-  }
-  .practice-card {
-    padding: 21px 18px;
-    border-radius: 22px;
-  }
-  .practice-header {
-    gap: 10px;
-  }
-  .practice-header h2 {
-    font-size: 17px;
-  }
-  .practice-mark {
-    width: 38px;
-    height: 38px;
-    border-radius: 13px;
-  }
-  .practice-prompt {
-    font-size: 22px;
-    margin-block: 23px 20px;
-  }
-  .practice-options {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-  .practice-option {
-    min-height: 71px;
-    padding: 6px 16px;
-  }
-  .practice-option[lang='ar'] {
-    font-size: calc(29px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
-  }
-  .practice-feedback {
-    padding: 14px;
-  }
-  .practice-actions .primary-button {
-    width: 100%;
-  }
-}
-@media (max-width: 359px) {
-  .page-shell {
-    padding-inline: 12px;
-  }
-  .lesson-toolbar {
-    gap: 7px;
-  }
-  .selector-symbol {
-    display: none;
-  }
-  .selector-copy strong {
-    font-size: 13px;
-  }
-  .ayah {
-    padding-inline: 10px;
-  }
-  .quran-word {
-    padding-inline: 8px;
-  }
-  .word-sheet .detail-header,
-  .word-sheet .detail-scroll {
-    padding-inline: 17px;
-  }
-  .detail-navigation {
-    padding-inline: 10px;
-  }
-  .detail-navigation.ui button {
-    min-width: 80px;
-    font-size: 12px;
-  }
-  .practice-header h2 {
-    font-size: 15px;
-  }
-  .practice-count {
-    font-size: 12px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *:before,
-  *:after {
-    scroll-behavior: auto !important;
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
-.catalog-subheading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 20px;
-  font-size: 0.85rem;
-}
-.catalog-entry[aria-current='true'] {
-  border-color: var(--green);
-  background: var(--selected);
-}
-
-.catalog-subheading h3 {
-  font: inherit;
-  font-weight: 600;
-  margin: 0;
-}
-
-/* Word panel: grammar rules open the topic dialog. */
-.grammar-rules {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.grammar-rules li + li {
-  border-top: 1px solid var(--line-soft);
-}
-.grammar-rule {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  min-height: 46px;
-  padding: 6px 0;
-  font-size: 14px;
-  line-height: 1.9;
-  text-align: start;
-  color: var(--text-soft);
-}
-.grammar-rule svg {
-  color: var(--quiet);
-}
-.grammar-rule:hover .grammar-rule-title {
-  color: var(--green);
-  text-decoration: underline;
-  text-underline-offset: 6px;
-}
-
-/* Practice Grammar view */
-.secondary-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 10px 20px;
-  border: 1px solid var(--line);
-  border-bottom-width: 3px;
-  border-radius: 15px;
-  background: var(--field);
-  color: var(--green);
-  font-size: 14px;
-  font-weight: 600;
-}
-.secondary-button:hover {
-  background: var(--mint);
-}
-.practice-view {
-  max-width: 900px;
-  margin: 12px auto 0;
-}
-.practice-intro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px 24px;
-  padding: 24px 26px;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: var(--paper);
-}
-.practice-intro h2 {
-  font-size: 21px;
-  font-weight: 650;
-}
-.practice-intro p {
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 14px;
-}
-.topic-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 1 320px;
-  min-width: min(100%, 240px);
-  min-height: 50px;
-  padding-inline: 14px 4px;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  background: var(--field);
-  color: var(--quiet);
-}
-.topic-search:focus-within {
-  border-color: var(--line-strong);
-  box-shadow: 0 0 0 3px var(--mint-strong);
-}
-.topic-search input {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: 15px;
-}
-.topic-search input::-webkit-search-cancel-button {
-  display: none;
-}
-.topic-search .icon-button {
-  width: 40px;
-  height: 40px;
-}
-/* The picker shell is a column flexbox; the topic search's 320px flex-basis would become its height. */
-.topic-search.ayah-search {
-  flex: 0 0 auto;
-}
-.fatihah-practice {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  margin-top: 14px;
-  padding: 16px 20px;
-  border: 1px solid var(--warn-line);
-  border-bottom-width: 3px;
-  border-radius: 20px;
-  background: var(--warn-bg);
-  color: var(--warn-text);
-  text-align: start;
-}
-.fatihah-practice:hover {
-  background: var(--warn-bg-strong);
-}
-.fatihah-practice-copy {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.fatihah-practice-copy strong {
-  font-size: 16px;
-  font-weight: 650;
-}
-.fatihah-practice-copy small {
-  font-size: 13px;
-  color: var(--warn-text);
-}
-.fatihah-practice[dir='rtl'] > svg:last-child {
-  transform: none;
-}
-.topic-list-heading {
-  margin: 26px 4px 12px;
-  font-size: 15px;
-  font-weight: 650;
-  color: var(--text-soft);
-}
-.topic-list-heading small {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--quiet);
-}
-.topic-empty {
-  padding: 30px 16px;
-  text-align: center;
-  color: var(--muted);
-}
-.topic-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.topic-item {
-  position: relative;
-  min-width: 0;
-}
-.topic-start {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
-  width: 100%;
-  height: 100%;
-  padding: 16px 18px 14px;
-  padding-inline-end: 64px;
-  border: 1px solid var(--line);
-  border-bottom-width: 3px;
-  border-radius: 18px;
-  background: var(--paper);
-  text-align: start;
-  direction: rtl;
-}
-.topic-start:hover {
-  border-color: var(--line-strong);
-  background: var(--surface);
-}
-.topic-start strong {
-  font-size: 19px;
-  font-weight: 600;
-  line-height: 1.9;
-  color: var(--green);
-}
-.topic-english {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--quiet);
-  text-align: start;
-}
-.topic-start .topic-english {
-  text-align: right;
-}
-.topic-summary {
-  margin-top: 6px;
-  font-size: 14px;
-  line-height: 2;
-  color: var(--muted);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.topic-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.topic-meta > span {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--mint);
-}
-.topic-open {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--green);
-}
-/* The Back button of a quiz (and the topic dialog's Close): a bordered pill, at least 48px tall. */
-.back-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 10px 18px;
-  border: 1px solid var(--line);
-  border-bottom-width: 3px;
-  border-radius: 999px;
-  background: var(--field);
-  color: var(--green);
-  font-size: 15px;
-  font-weight: 700;
-}
-.back-button:hover {
-  background: var(--mint);
-}
-.practice-card > .back-button,
-.practice-loading .back-button {
-  margin-bottom: 14px;
-}
-.back-button svg {
-  flex-shrink: 0;
-}
-.practice-title {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.practice-header .practice-title h2 {
-  font-size: 19px;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-.practice-title small {
-  font-size: 13px;
-  color: var(--quiet);
-}
-.practice-title small[lang='ur'] {
-  font-family: var(--font-urdu, Naskh), serif;
-  font-size: 15px;
-}
-.practice-options.four {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.practice-complete-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-}
-.practice-loading .load-state {
-  margin-top: 4px;
-}
-
-/* Grammar topic dialog */
-.topic-dialog:not([open]) {
-  display: none;
-}
-.topic-dialog {
-  z-index: 60;
-  width: min(780px, calc(100% - 32px));
-  max-width: none;
-  max-height: calc(100dvh - 48px);
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 26px;
-  background: var(--paper);
-  color: inherit;
-  box-shadow: 0 12px 60px var(--shadow);
-  overflow: hidden;
-}
-.topic-dialog::backdrop {
-  background: var(--backdrop);
-  backdrop-filter: blur(3px);
-}
-.topic-shell {
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100dvh - 50px);
-}
-.topic-header {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px 6px 26px;
-  border-bottom: 1px solid var(--line-soft);
-}
-.topic-header[dir='rtl'] {
-  padding: 10px 26px 6px 14px;
-}
-.topic-kicker {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--quiet);
-}
-.topic-body {
-  flex: 1;
-  min-height: 0;
-  padding: 22px 30px 26px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar) transparent;
-}
-.topic-body .load-state {
-  margin: 0;
-  border: 0;
-}
-.topic-heading {
-  direction: rtl;
-}
-.topic-heading h2 {
-  font-size: 27px;
-  font-weight: 600;
-  line-height: 1.9;
-  color: var(--green);
-}
-.topic-heading .topic-english {
-  font-size: 14px;
-  text-align: right;
-}
-.topic-summary-lead {
-  margin-top: 12px;
-  font-size: 17px;
-  line-height: 2.1;
-  color: var(--text-soft);
-}
-.topic-section {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line-soft);
-}
-.topic-section > h3 {
-  margin-bottom: 10px;
-  font-size: 14px;
-  font-weight: 650;
-  color: var(--muted);
-}
-.topic-text p {
-  font-size: 16px;
-  line-height: 2.2;
-  color: var(--text-soft);
-}
-.topic-text p + p {
-  margin-top: 12px;
-}
-.topic-points {
-  margin: 0;
-  padding-inline-start: 22px;
-  font-size: 15px;
-  line-height: 2.1;
-  color: var(--text-soft);
-}
-.topic-points li::marker {
-  color: var(--gold);
-}
-.topic-examples {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.topic-example {
-  padding: 14px 18px 16px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
-  direction: rtl;
-}
-.topic-ayah {
-  font-size: calc(25px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
-  /* Keeps the wider IndoPak word gaps (runs of spaces, see spaceQuranText). */
-  white-space: pre-wrap;
-  line-height: calc(2.3 * var(--quran-line-scale, 1));
-}
-.topic-ayah mark {
-  padding: 0 4px;
-  border-radius: 6px;
-  background: var(--highlight);
-  color: var(--highlight-text);
-}
-.topic-reference {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 2px 12px;
-  border-radius: 999px;
-  background: var(--mint-strong);
-  color: var(--green);
-  font-size: 12px;
-  font-weight: 600;
-}
-.topic-reference:hover {
-  background: var(--selected);
-}
-.topic-translation {
-  margin-top: 8px;
-  font-size: calc(15px * var(--urdu-scale, 1) * var(--translation-text-scale, 1));
-  line-height: calc(2.1 * var(--urdu-line-scale, 1));
-  color: var(--muted);
-}
-.topic-note {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--line);
-  font-size: calc(15px * var(--urdu-scale, 1));
-  line-height: calc(2.1 * var(--urdu-line-scale, 1));
-  color: var(--text-soft);
-}
-.topic-more {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  direction: rtl;
-}
-.topic-more button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 96px;
-  min-height: 44px;
-  padding: 4px 12px 8px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-}
-.topic-more button:hover {
-  border-color: var(--line-strong);
-  background: var(--mint);
-}
-.topic-more .arabic {
-  font-size: calc(22px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
-  line-height: calc(1.9 * var(--quran-line-scale, 1));
-}
-.topic-more-meaning {
-  font-size: 12px;
-  line-height: 1.8;
-  color: var(--muted);
-}
-.topic-more small {
-  font-size: 11px;
-  color: var(--quiet);
-}
-.topic-footer {
-  display: flex;
-  flex-shrink: 0;
-  justify-content: flex-end;
-  padding: 12px 22px calc(12px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line-soft);
-  background: var(--surface-soft);
-}
-@media (max-width: 760px) {
-  .topic-list {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 600px) {
-  .practice-view {
-    margin-top: 4px;
-  }
-  .practice-intro {
-    padding: 20px 18px;
-  }
-  .topic-search {
-    flex-basis: 100%;
-  }
-  .practice-options.four {
-    grid-template-columns: 1fr;
-  }
-  .topic-dialog {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100dvh;
-    max-height: 100dvh;
-    margin: 0;
-    border: 0;
-    border-radius: 0;
-  }
-  .topic-shell {
-    height: 100dvh;
-    max-height: 100dvh;
-    padding-top: env(safe-area-inset-top);
-  }
-  .topic-header,
-  .topic-header[dir='rtl'] {
-    padding-inline: 18px 8px;
-  }
-  .topic-body {
-    padding: 18px 18px 22px;
-  }
-  .topic-heading h2 {
-    font-size: 23px;
-  }
-  .topic-ayah {
-    font-size: calc(23px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
-  }
-  .topic-example {
-    padding: 12px 14px 14px;
-  }
-  .topic-footer .primary-button {
-    width: 100%;
-  }
-}
-
-/* Settings: reading layout switches */
-.layout-switches {
-  display: grid;
-  gap: 4px;
+  max-inline-size: 46em;
   margin-top: 16px;
-}
-.layout-switch {
-  display: flex;
-  align-items: center;
-  position: relative;
-  gap: 16px;
-  min-height: 60px;
-  padding: 8px 2px;
-  border-top: 1px solid var(--line-soft);
-  cursor: pointer;
-}
-.layout-switch input {
-  position: absolute;
-  inset-inline-end: 0;
-  opacity: 0;
-  width: 40px;
-  height: 30px;
-  margin: 0;
-  cursor: pointer;
-}
-.layout-switch-copy {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.layout-switch-copy strong {
-  font-size: 15px;
-  font-weight: 600;
-}
-.settings-card .layout-switch-copy small {
-  font-size: 13px;
-  color: var(--muted);
-}
-.layout-switch .toggle-track {
-  width: 40px;
-  height: 24px;
-}
-.layout-switch .toggle-track:after {
-  width: 18px;
-  height: 18px;
-}
-.layout-switch .toggle-track:after {
-  right: auto;
-  left: 3px;
-}
-.layout-switch input:checked + .toggle-track:after {
-  transform: translateX(16px);
-}
-[dir='rtl'] .layout-switch .toggle-track:after {
-  left: auto;
-  right: 3px;
-}
-[dir='rtl'] .layout-switch input:checked + .toggle-track:after {
-  transform: translateX(-16px);
-}
-/* The meaning toggle follows the interface direction too: "on" moves the knob to the end. */
-[dir='ltr'] .meaning-toggle .toggle-track:after {
-  right: auto;
-  left: 3px;
-}
-[dir='ltr'] .meaning-toggle input:checked + .toggle-track:after {
-  transform: translateX(14px);
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: calc(18px * var(--urdu-scale, 1) * var(--translation-text-scale, 1));
 }
 
-/* Reading: continuous (mushaf-like) Quranic text when word-by-word grammar is off */
-.plain-ayah {
-  padding-block: 18px 20px;
+/* Plain text: every ayah on its own, or (without translation) one continuous text. */
+.plain-reading .ayah {
+  margin-top: 0;
+  padding: 12px 4px 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.plain-reading .ayah + .ayah {
+  border-top: 1px solid var(--border);
+}
+.plain-reading .ayah-translation {
+  margin-top: 4px;
+  padding-top: 0;
+  border-top: 0;
 }
 .ayah-text {
   font-size: calc(31px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
-  line-height: calc(2.35 * var(--quran-line-scale, 1));
   text-align: justify;
   text-align-last: start;
+}
+.mushaf-text {
+  padding: 4px 4px 16px;
 }
 .plain-word {
   display: inline;
@@ -2804,12 +990,9 @@ html.split-dragging * {
   line-height: inherit;
   color: inherit;
 }
-.plain-word:hover {
-  background: var(--mint);
-}
 .plain-word.selected {
-  background: var(--selected);
-  color: var(--green);
+  background: var(--lime);
+  color: var(--primary);
 }
 .ayah-end {
   display: inline-grid;
@@ -2817,10 +1000,12 @@ html.split-dragging * {
   min-width: 1.35em;
   height: 1.35em;
   margin-inline: 4px;
-  padding-inline: 4px;
-  border: 1px solid var(--gold-line);
+  /* One face for the numbers: each Quran font sets its digits at another height in the ring. */
+  padding: 0.2em 4px 0;
+  border: 1px solid var(--primary);
   border-radius: 50%;
-  color: var(--gold);
+  color: var(--primary);
+  font-family: Naskh, serif;
   font-size: 0.62em;
   line-height: 1;
   vertical-align: 0.15em;
@@ -2829,275 +1014,1543 @@ html.split-dragging * {
 .ayah-tail {
   white-space: nowrap;
 }
-.mushaf-text {
-  padding: 22px 26px 26px;
-  line-height: calc(2.5 * var(--quran-line-scale, 1));
-}
-/* An ayah inside the continuous text is an inline run of its lines: no block padding (it would
-   only offset its box), and jumps keep its first line below the sticky toolbar (.plain-ayah). */
-span.plain-ayah {
-  padding-block: 0;
-}
-.plain-ayah .ayah-translation {
-  margin-top: 8px;
-}
-@media (max-width: 600px) {
-  .ayah-text {
-    font-size: calc(27px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
-    line-height: calc(2.4 * var(--quran-line-scale, 1));
-  }
-}
 
-/* Settings: Quran and Urdu fonts (each option previews its own font) */
-.font-group {
-  margin-top: 22px;
-}
-.font-group h3 {
-  font-size: 15px;
-  font-weight: 600;
-}
-.font-options {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: 10px;
-  margin-top: 10px;
-}
-.font-option {
+/*
+ * A word's page: a panel beside the reading column, or a sheet on small screens. The bar with its
+ * place in the Surah and the buttons to the next words stay in view while the cards scroll.
+ */
+.word-detail {
+  position: sticky;
+  top: calc(var(--sticky-height, 0px) + 12px);
   display: flex;
   flex-direction: column;
-  gap: 4px;
   min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-bottom-width: 3px;
-  border-radius: 14px;
-  background: var(--field);
-  cursor: pointer;
+  /* Below it: the bottom navigation, and at the top of the page also the site header above it. */
+  --detail-height: calc(
+    var(--screen) - var(--sticky-height, 84px) - var(--header-height) - var(--nav-space) - 4px
+  );
+  min-height: min(400px, var(--detail-height));
+  max-height: max(240px, var(--detail-height));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--background);
 }
-.font-option:hover {
-  border-color: var(--line-strong);
+.word-detail.tall {
+  --detail-height: calc(var(--screen) - var(--sticky-height, 84px) - var(--nav-space) - 16px);
 }
-.font-option.selected {
-  border-color: var(--green);
+.detail-topline {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 12px;
+  min-height: 58px;
+  padding-inline: 18px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--paper);
+}
+.word-location {
+  flex-shrink: 0;
+  color: var(--primary);
+  font-size: calc(16px * var(--ui-scale));
+  font-weight: 600;
+}
+/* The word itself appears in the bar once its card has scrolled away. One that finds no room
+   beside the location wraps below the strut, out of sight, rather than being cut. */
+.detail-mini {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+  justify-content: flex-end;
+  /* Clips the wrapped word, but not the highest and deepest signs of the word in the bar. */
+  row-gap: 16px;
+  height: 48px;
+  clip-path: inset(-20px 0 -6px);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.detail-mini::before {
+  content: '';
+  width: 1px;
+  height: 48px;
+}
+.detail-mini .arabic {
+  padding-inline: 4px;
+  color: var(--ink);
+  font-size: calc(20px * var(--quran-scale, 1));
+  line-height: 48px;
+  white-space: nowrap;
+}
+.scrolled > .detail-mini {
+  visibility: visible;
+  opacity: 1;
+}
+.detail-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.detail-card {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--paper);
+  font-size: calc(18px * var(--urdu-scale, 1));
+}
+.detail-card + .detail-card {
+  margin-top: 12px;
+}
+.detail-card h3.ui {
+  margin-bottom: 8px;
+  font-size: calc(18px * var(--ui-scale));
+  font-weight: 600;
+}
+.detail-card .muted-note {
+  color: var(--muted);
+  font-size: calc(15px * var(--urdu-scale, 1));
+}
+.detail-card .muted-note.ui {
+  font-size: calc(15px * var(--ui-scale));
+}
+.field-label {
+  display: block;
+  color: var(--muted);
+  font-size: calc(14px * var(--ui-scale));
+}
+.detail-heading {
+  padding-block: 6px 18px;
+  text-align: center;
+}
+.detail-heading h2 {
+  font-size: min(calc(44px * var(--quran-scale, 1) * var(--quran-text-scale, 1)), 17vw);
+}
+/* The longest words stay on one line in the narrowest panel: 18% of the room in the card. (With a
+   var() in it, an unknown unit does not leave the rule above in force, but makes the word as small
+   as the text.) The width is that of what the page scrolls in: were it that of the scrolling part or
+   of the card, Safari would lose the reader's place when another screen has covered the page. */
+@supports (width: 1cqi) {
+  .word-detail,
+  .sheet-content {
+    container-type: inline-size;
+  }
+  .detail-heading h2 {
+    font-size: min(
+      calc(44px * var(--quran-scale, 1) * var(--quran-text-scale, 1)),
+      calc(18cqi - 12px)
+    );
+  }
+}
+.detail-translation {
+  font-size: calc(21px * var(--urdu-scale, 1));
+}
+.pos-badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 2px 12px;
+  border-radius: 10px;
+  font-size: calc(15px * var(--urdu-scale, 1));
+}
+.word-context p + p {
+  margin-top: 4px;
+}
+.context-ayah {
+  font-size: calc(26px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
+}
+.context-translation {
+  color: var(--muted);
+  font-size: calc(15px * var(--urdu-scale, 1) * var(--translation-text-scale, 1));
+}
+/* These keep runs of spaces: IndoPak fonts need wider gaps (see spaceQuranText). */
+.root-letters,
+.lemma,
+.verb-paradigm .arabic {
+  white-space: pre-wrap;
+}
+.root-letters {
+  color: var(--primary);
+  font-size: calc(34px * var(--quran-scale, 1));
+}
+.lemma {
+  font-size: calc(26px * var(--quran-scale, 1));
+}
+.root-section > * + .field-label {
+  margin-top: 12px;
+}
+.baab-title {
+  color: var(--primary);
+  font-size: calc(20px * var(--urdu-scale, 1));
+  font-weight: 600;
+}
+.verb-paradigm {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.verb-paradigm > div {
+  padding: 8px 12px 10px;
+  border-radius: 16px;
+  background: var(--wash);
+}
+.verb-paradigm dt {
+  color: var(--muted);
+  font-size: calc(14px * var(--ui-scale));
+}
+.verb-paradigm dd {
+  margin-inline: 0;
+  font-size: calc(25px * var(--quran-scale, 1));
+}
+.verb-paradigm .verb-remark {
+  margin-block: 0;
+  font-size: calc(16px * var(--urdu-scale, 1));
+  line-height: var(--urdu-line, 1.75);
+}
+.verb-paradigm .pattern {
+  grid-column: 1 / -1;
+}
+.verb-paradigm + p {
+  margin-top: 10px;
+}
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.segments button {
+  min-width: 58px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--wash);
+  color: var(--primary);
+}
+.segments button.active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.segments .arabic {
+  font-size: calc(25px * var(--quran-scale, 1));
+}
+.segment-explanation {
+  margin-top: 8px;
+}
+.segment-explanation strong {
+  display: block;
+  font-weight: 400;
+}
+.segment-explanation span {
+  color: var(--muted);
+  font-size: calc(15px * var(--urdu-scale, 1));
+}
+.grammar-rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grammar-rules li + li {
+  border-top: 1px solid var(--border);
+}
+.grammar-rule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 0;
+  color: var(--primary);
+  text-align: start;
+}
+.related-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.related-words button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 64px;
+  padding: 0 12px 6px;
+  border-radius: 10px;
+  background: var(--wash);
+  color: var(--primary);
+}
+.related-words .arabic {
+  font-size: calc(24px * var(--quran-scale, 1));
+}
+.related-words small {
+  color: var(--muted);
+  font-size: calc(12px * var(--ui-scale));
+  line-height: 1.5;
+}
+.show-all {
+  width: 100%;
+  margin-top: 12px;
+}
+.detail-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: calc(14px * var(--ui-scale));
+  font-variant-numeric: tabular-nums;
+}
+.detail-navigation > span {
+  white-space: nowrap;
+}
+.detail-navigation .action {
+  flex: 0 1 104px;
+  min-width: min-content;
+  padding-inline: 10px;
+  font-size: calc(15px * var(--ui-scale));
+}
+.word-sheet:not([open]) {
+  display: none;
+}
+.word-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 50;
+  width: 100%;
+  max-width: 720px;
+  height: 92%;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  background: var(--background);
+  color: inherit;
+}
+.word-sheet::backdrop,
+.catalog-dialog::backdrop,
+.topic-dialog::backdrop,
+.reviewer-dialog::backdrop {
+  background: var(--backdrop);
+}
+.sheet-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--paper);
+}
+/* A sheet can be pulled down by its head (modal.tsx). */
+.sheet-head {
+  flex-shrink: 0;
+  touch-action: none;
+}
+.sheet-handle {
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: 8px auto 0;
+  border-radius: 3px;
+  background: var(--edge);
+}
+.word-sheet .detail-scroll {
+  padding: 16px;
+  background: var(--background);
+}
+.word-sheet .detail-topline {
+  min-height: 60px;
+}
+.word-sheet .detail-card {
+  border-radius: 24px;
+}
+.word-sheet .detail-card + .detail-card {
+  margin-top: 14px;
+}
+
+/* Pickers: Surah and juz in a dialog, ayahs in a popover; both are sheets on phones. The height of
+   every dialog is a percentage, which leaves room for the keyboard in older browsers too. */
+.catalog-dialog:not([open]),
+.ayah-picker:not([open]) {
+  display: none;
+}
+.catalog-dialog,
+.ayah-picker {
+  z-index: 50;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--background);
+  color: inherit;
+  box-shadow: 0 8px 28px var(--shadow);
+}
+.catalog-dialog {
+  /* A fixed height: a search that finds one chapter must not make the dialog jump. */
+  width: min(480px, calc(100% - 32px));
+  height: min(740px, calc(100% - 48px));
+}
+/* A popover anchored to the ayah chip (its position is set from the chip's). */
+.ayah-picker {
+  position: fixed;
+  inset: var(--ayah-picker-top, 96px) auto var(--ayah-picker-bottom, auto)
+    var(--ayah-picker-left, 16px);
+  width: var(--ayah-picker-width, min(376px, calc(100% - 32px)));
+  max-width: calc(100% - 32px);
+  max-height: var(--ayah-picker-max-height, min(480px, calc(100% - 32px)));
+  margin: 0;
+}
+.ayah-picker::backdrop {
+  background: transparent;
+}
+.catalog-shell,
+.ayah-picker-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 14px 20px 14px;
+}
+.picker-header h2 {
+  font-size: calc(22px * var(--ui-scale));
+  font-weight: 700;
+  line-height: 1.4;
+}
+.catalog-modes {
+  display: flex;
+  flex-shrink: 0;
+  margin: 0 20px 14px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--wash);
+}
+.catalog-modes button {
+  flex: 1;
+  min-height: 46px;
+  border-radius: 999px;
+  color: var(--primary);
+  font-size: calc(16px * var(--ui-scale));
+  font-weight: 600;
+}
+.catalog-modes button[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.catalog-dialog .search-field,
+.ayah-picker .search-field {
+  flex-shrink: 0;
+  margin: 0 20px 12px;
+}
+.catalog-list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 20px 20px;
+  overflow-y: auto;
+  /* Opening another juz moves the rows; collection-picker.tsx keeps the pressed one in place. */
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+/* The rows stand in line with the title; the colour of a row under the pointer reaches further. */
+.catalog-entry {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% + 16px);
+  min-height: 72px;
+  margin-inline: -8px;
+  padding: 8px;
+  border-radius: 12px;
+  text-align: start;
+}
+.catalog-entry::after {
+  content: '';
+  position: absolute;
+  inset: auto 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.catalog-entry > svg {
+  color: var(--primary);
+}
+.catalog-entry:focus-visible {
+  outline-offset: -3px;
+}
+/* The row Enter opens, and the chapters of the open juz. */
+.catalog-entry.is-suggested,
+.juz-surahs {
   background: var(--mint);
 }
-.font-option:has(input:focus-visible) {
-  outline: 3px solid var(--focus);
+.juz-surahs .catalog-entry {
+  width: 100%;
+  margin-inline: 0;
+}
+.catalog-number {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 16px;
+  background: var(--wash);
+  color: var(--primary);
+  font-size: calc(16px * var(--ui-scale));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.catalog-entry[aria-current='true'] .catalog-number {
+  background: var(--lime);
+}
+.catalog-entry-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.catalog-entry-copy strong {
+  font-size: calc(16px * var(--ui-scale));
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ayah-range {
+  white-space: nowrap;
+}
+.catalog-entry-copy small {
+  color: var(--muted);
+  font-size: calc(13px * var(--ui-scale));
+  line-height: 1.45;
+}
+[lang='ur'] .catalog-entry-copy :is(strong, small) {
+  line-height: var(--urdu-line, 1.75);
+}
+/* Noto Nastaliq has narrow spaces: «۲۸۶ آیات» read as one word. */
+[lang='ur'] .catalog-entry-copy small {
+  word-spacing: 0.12em;
+}
+.catalog-arabic {
+  flex-shrink: 0;
+  max-width: 40%;
+  font-family: var(--font-text);
+  font-size: calc(16px * var(--urdu-scale, 1));
+  line-height: var(--urdu-line, 1.75);
+}
+.catalog-jump {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: calc(12px * var(--ui-scale));
+  font-weight: 600;
+  white-space: nowrap;
+}
+.catalog-entry[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.catalog-empty {
+  display: grid;
+  gap: 4px;
+  padding: 24px 12px;
+  text-align: center;
+}
+.catalog-empty p {
+  font-size: calc(16px * var(--ui-scale));
+  font-weight: 600;
+}
+.catalog-empty small,
+.ayah-no-match {
+  color: var(--muted);
+  font-size: calc(14px * var(--ui-scale));
+}
+.ayah-no-match {
+  padding: 16px 20px 24px;
+  text-align: center;
+}
+.ayah-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+  gap: 8px;
+  min-height: 0;
+  padding: 2px 20px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.ayah-grid button {
+  min-width: 0;
+  min-height: 52px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: var(--wash);
+  color: var(--primary);
+  font-size: calc(16px * var(--ui-scale));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.ayah-grid button:focus-visible {
+  outline-offset: 0;
+}
+.ayah-grid button[aria-current='true'] {
+  background: var(--lime);
+}
+/* The current ayah, and the number that has been typed: Enter opens it. */
+.ayah-grid button[aria-current='true'],
+.ayah-grid button.exact {
+  border-color: var(--primary);
+}
+
+/* Practice Grammar: the topics, and the quiz of one of them. */
+.practice-view {
+  max-width: 900px;
+  margin: 8px auto 0;
+}
+.page-lead {
+  color: var(--muted);
+  font-size: calc(15px * var(--ui-scale));
+}
+.quick-practice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-bottom-width: 4px;
+  border-radius: 24px;
+  background: var(--wash);
+  text-align: start;
+}
+.quick-practice > svg {
+  color: var(--primary);
+}
+.quick-practice > .spark,
+.topic-start .spark,
+.practice-header .spark {
+  color: var(--gold);
+}
+.quick-practice-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.quick-practice-copy strong {
+  font-size: calc(18px * var(--ui-scale));
+  font-weight: 700;
+}
+.quick-practice-copy small {
+  color: var(--muted);
+  font-size: calc(14px * var(--ui-scale));
+}
+.topic-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-block: 24px 14px;
+}
+.topic-list-heading {
+  font-size: calc(18px * var(--ui-scale));
+  font-weight: 600;
+}
+.topic-tools .search-field {
+  flex: 0 1 380px;
+}
+.topic-empty {
+  padding: 24px 16px;
+  color: var(--muted);
+  font-size: calc(16px * var(--ui-scale));
+  text-align: center;
+}
+.topic-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.topic-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--paper);
+}
+/* The card starts the topic's quiz, and says so at its foot; "Open topic" lies on its corner. */
+.topic-item {
+  position: relative;
+}
+.topic-start {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  border-radius: 23px;
+  text-align: start;
+}
+.topic-start:focus-visible,
+.topic-open:focus-visible {
+  outline-offset: -4px;
+}
+.topic-card-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 14px 16px 12px;
+}
+.topic-start strong {
+  color: var(--primary);
+  font-size: calc(20px * var(--urdu-scale, 1));
+  font-weight: 600;
+  text-align: right;
+}
+.topic-english {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ui[lang='ur'] .topic-english {
+  text-align: right;
+}
+.topic-summary {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: calc(15px * var(--urdu-scale, 1));
+  text-align: right;
+}
+.topic-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding-inline: 16px;
+  border-top: 1px solid var(--border);
+  color: var(--primary);
+  font-size: calc(15px * var(--ui-scale));
+}
+.topic-open {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 48px;
+  padding-inline: 12px;
+  border-radius: 16px;
+  color: var(--primary);
+  font-size: calc(15px * var(--ui-scale));
+}
+.quiz-view {
+  max-width: 690px;
+}
+/* Back stays in reach while a question scrolls. */
+.quiz-bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: -10px 4px;
+  padding-block: 10px;
+  background: var(--background);
+}
+.quiz-bar h1 {
+  font-size: calc(17px * var(--ui-scale));
+  font-weight: 600;
+}
+.practice-prompt,
+.practice-feedback,
+.practice-actions {
+  scroll-margin-top: 88px;
+}
+.quiz {
+  padding: 20px;
+  border: 1px solid var(--edge);
+  border-bottom-width: 4px;
+  border-radius: 24px;
+  background: var(--wash);
+}
+.practice-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.practice-header .spark {
+  margin-top: 6px;
+}
+.practice-title {
+  flex: 1;
+  min-width: 0;
+}
+.practice-title h2 {
+  font-size: calc(20px * var(--ui-scale));
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.practice-title p {
+  color: var(--muted);
+  font-size: calc(14px * var(--ui-scale));
+}
+.practice-count {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: calc(14px * var(--ui-scale));
+}
+/* One bar for each question, filled once it is answered. */
+.practice-progress {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+}
+.practice-count + .practice-progress {
+  margin-top: 6px;
+}
+.practice-progress > span {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--edge);
+}
+.practice-progress > .done {
+  background: var(--primary);
+}
+.practice-prompt {
+  margin-block: 18px 14px;
+  font-size: calc(23px * var(--urdu-scale, 1));
+  font-weight: 500;
+}
+/* The ayah that a question is about; without the edge of an answer. */
+.practice-ayah {
+  margin: 0 0 16px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--paper);
+}
+.practice-ayah figcaption {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: calc(14px * var(--ui-scale));
+}
+.practice-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.practice-options.four {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.practice-options.long {
+  grid-template-columns: minmax(0, 1fr);
+}
+.practice-options.long .practice-option {
+  min-height: 60px;
+}
+.practice-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 72px;
+  /* Room for the sign beside a checked answer, so the text stays where it is. */
+  padding: 8px 40px;
+  border: 2px solid var(--edge);
+  border-bottom-width: 4px;
+  border-radius: 16px;
+  background: var(--background);
+  color: var(--ink);
+  font-size: calc(19px * var(--urdu-scale, 1));
+  overflow-wrap: anywhere;
+}
+.practice-option .arabic {
+  font-size: calc(29px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
+}
+.practice-option.selected {
+  border-color: var(--primary);
+  background: var(--paper);
+}
+/* After checking, the right answer and a wrong choice each have a colour and a sign. */
+.practice-option svg {
+  position: absolute;
+  left: 12px;
+}
+.practice-option.correct {
+  border-color: var(--primary);
+  background: var(--lime);
+}
+.practice-option.correct svg {
+  color: var(--primary);
+}
+.practice-option.incorrect {
+  border-color: var(--amber);
+  background: var(--amber-wash);
+}
+.practice-option.incorrect svg {
+  color: var(--amber);
+}
+.practice-feedback {
+  margin-top: 16px;
+}
+.practice-feedback strong {
+  color: var(--primary);
+  font-size: calc(18px * var(--ui-scale));
+  font-weight: 700;
+}
+.practice-feedback.retry strong {
+  color: var(--amber);
+}
+.practice-feedback p {
+  margin-top: 4px;
+  font-size: calc(18px * var(--urdu-scale, 1));
+}
+/* The first button, which leads on, stands at the end of the row: "Next question" takes the place of
+   "Check answer", so a second click there never leaves the quiz. */
+.practice-actions {
+  display: flex;
+  flex-flow: row-reverse wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.practice-actions .action {
+  min-width: 170px;
+}
+/* Quiet buttons on the tinted quiz card stand out on paper. */
+.quiz .action.quiet {
+  background: var(--paper);
+}
+.practice-complete {
+  padding: 20px 0 8px;
+  text-align: center;
+}
+.practice-complete h3 {
+  font-size: calc(22px * var(--ui-scale));
+  font-weight: 700;
+}
+.practice-complete p {
+  margin-block: 6px 20px;
+  font-size: calc(17px * var(--ui-scale));
+}
+.practice-complete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* A grammar topic: a dialog, or the whole screen on phones. */
+.topic-dialog:not([open]) {
+  display: none;
+}
+.topic-dialog {
+  display: flex;
+  z-index: 60;
+  width: min(780px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100% - 48px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--background);
+  color: inherit;
+  box-shadow: 0 8px 28px var(--shadow);
+}
+.topic-shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.topic-header {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--paper);
+}
+.topic-kicker {
+  flex: 1;
+  font-size: calc(17px * var(--ui-scale));
+  font-weight: 600;
+}
+.topic-body {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.topic-heading,
+.topic-section {
+  padding: 16px 20px 18px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--paper);
+}
+.topic-body > * + * {
+  margin-top: 14px;
+}
+.topic-heading h2 {
+  color: var(--primary);
+  font-size: calc(28px * var(--urdu-scale, 1));
+  font-weight: 600;
+}
+.topic-heading .topic-english {
+  font-size: 16px;
+}
+.topic-summary-lead {
+  margin-block: 8px;
+  font-size: calc(18px * var(--urdu-scale, 1));
+}
+.topic-facts {
+  color: var(--muted);
+  font-size: calc(15px * var(--ui-scale));
+}
+.topic-body > .action {
+  display: flex;
+  width: 100%;
+}
+.topic-section > h3 {
+  margin-bottom: 8px;
+  font-size: calc(18px * var(--ui-scale));
+  font-weight: 600;
+}
+.topic-text p,
+.topic-points,
+.topic-note {
+  font-size: calc(18px * var(--urdu-scale, 1));
+}
+.topic-text p + p {
+  margin-top: 10px;
+}
+.topic-points {
+  margin: 0;
+  padding-inline-start: 22px;
+}
+.topic-points li + li {
+  margin-top: 6px;
+}
+.topic-points li::marker {
+  color: var(--gold);
+}
+.topic-examples {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The button at the word reaches over the whole example. */
+.topic-example {
+  position: relative;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-bottom-width: 3px;
+  border-radius: 16px;
+  background: var(--background);
+}
+.topic-example button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  color: var(--primary);
+}
+.topic-example button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 15px;
+}
+.topic-example button:focus-visible {
+  outline: none;
+}
+.topic-example button:focus-visible::after {
+  outline: var(--ring);
   outline-offset: 2px;
+}
+.topic-example-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+}
+.topic-reference {
+  padding: 2px 10px;
+  border-radius: 10px;
+  background: var(--wash);
+  color: var(--primary);
+  font-size: calc(14px * var(--ui-scale));
+}
+.topic-example-head .arabic {
+  font-size: calc(30px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
+}
+.marked-ayah {
+  font-size: calc(26px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
+  /* Keeps the wider IndoPak word gaps (runs of spaces, see spaceQuranText). */
+  white-space: pre-wrap;
+}
+.topic-more .marked-ayah {
+  font-size: calc(23px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
+}
+.marked-ayah mark {
+  padding-inline: 2px;
+  border-radius: 6px;
+  background: var(--lime);
+  color: var(--primary);
+}
+.topic-translation {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: calc(15px * var(--urdu-scale, 1) * var(--translation-text-scale, 1));
+}
+.topic-note {
+  margin-top: 8px;
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--gold);
+}
+.topic-footer {
+  flex-shrink: 0;
+  padding: 6px 16px calc(6px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--paper);
+}
+
+/* Settings: a card for each group of choices. */
+.settings-view {
+  max-width: 690px;
+  margin: 8px auto 0;
+}
+.settings-card {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--paper);
+}
+.settings-view > * + * {
+  margin-top: 16px;
+}
+.settings-card h2 {
+  font-size: calc(18px * var(--ui-scale));
+  font-weight: 600;
+}
+.settings-card h3 {
+  margin-bottom: 8px;
+  font-size: calc(16px * var(--ui-scale));
+  font-weight: 600;
+}
+.settings-help {
+  color: var(--muted);
+  font-size: calc(14px * var(--ui-scale));
+}
+/* It stays in view while any part of its card is: the choice can be far above the card's end. */
+.settings-error {
+  position: sticky;
+  bottom: calc(var(--nav-space) + env(safe-area-inset-bottom));
+  z-index: 1;
+  padding: 10px 14px;
+  border: 1px solid var(--amber);
+  border-radius: 12px;
+  background: var(--amber-wash);
+  color: var(--amber);
+  font-size: calc(15px * var(--ui-scale));
+}
+.choice-row {
+  display: flex;
+  gap: 10px;
+}
+.choice-row button {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  background: var(--wash);
+  color: var(--primary);
+  font-size: calc(16px * var(--ui-scale));
+}
+.choice-row button[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.layout-switch + .layout-switch {
+  margin-top: 8px;
+}
+/* One of several: the whole card selects it, and the ring shows which one is selected. */
+.font-options {
+  display: grid;
+  gap: 8px;
+}
+.font-option {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  min-height: 64px;
+  align-content: center;
+  padding: 12px;
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  cursor: pointer;
+}
+.font-option.selected {
+  border-color: var(--primary);
+  background: var(--wash);
+}
+/* The frame is around the whole card; a browser without :has() keeps the one of the circle. */
+.font-option:has(input:focus-visible) {
+  outline: var(--ring);
+  outline-offset: 2px;
+}
+@supports selector(:has(*)) {
+  .font-option-head input {
+    outline: none;
+  }
 }
 .font-option-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 28px;
 }
 .font-option-head input {
+  appearance: none;
   flex-shrink: 0;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   margin: 0;
-  accent-color: var(--green);
+  /* The arrow keys bring the whole card into view, not only this circle at its top. */
+  scroll-margin-block: 20px 150px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.font-option-head input:checked {
+  border-color: var(--primary);
+  background: radial-gradient(circle, var(--primary) 5px, transparent 5.5px);
 }
 .font-option-head strong {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: calc(16px * var(--ui-scale));
+  font-weight: 400;
   overflow-wrap: anywhere;
+}
+.font-option.selected strong {
+  font-weight: 700;
 }
 .font-preview {
   display: block;
   min-width: 0;
-  color: var(--text);
 }
 .font-preview-text {
-  display: -webkit-box;
+  display: block;
   white-space: pre-wrap;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
   overflow-wrap: anywhere;
-  padding-block: 2px;
   text-align: start;
 }
-.font-option[data-font] .font-note {
-  font-size: 12px;
+.translation-preview {
   color: var(--muted);
+  font-size: calc(16px * var(--urdu-scale, 1));
 }
-
-/* Settings: Quran and translation text sizes (use-text-size.ts sets the scale variables) */
+.font-note {
+  color: var(--muted);
+  font-size: calc(14px * var(--ui-scale));
+}
 .text-size-rows {
   display: grid;
   gap: 10px;
-  margin-top: 18px;
 }
 .text-size-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
-  padding: 10px 12px 10px 16px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--field);
+  gap: 8px 12px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 16px;
+  background: var(--wash);
 }
-.settings-view[dir='rtl'] .text-size-row {
-  padding: 10px 16px 10px 12px;
+[dir='rtl'] .text-size-row {
+  padding: 8px 14px 8px 8px;
 }
 .text-size-label {
-  font-size: 15px;
+  font-size: calc(16px * var(--ui-scale));
   font-weight: 600;
 }
 .text-size-stepper {
   display: flex;
   align-items: center;
   gap: 8px;
+  /* Below a long label, too: the buttons of both rows stand in one column. */
+  margin-inline-start: auto;
 }
-.text-size-stepper button,
-.text-size-reset {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 44px;
-  min-height: 44px;
-  border: 1px solid var(--line);
+.text-size-stepper button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--edge);
   border-bottom-width: 3px;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--paper);
-  color: var(--green);
+  color: var(--primary);
 }
-.text-size-stepper button:hover:not(:disabled),
-.text-size-reset:hover:not(:disabled) {
-  border-color: var(--line-strong);
-  background: var(--mint);
-}
-.text-size-stepper button:disabled,
-.text-size-reset:disabled {
-  color: var(--quiet);
+.text-size-stepper button[aria-disabled='true'] {
+  opacity: 0.4;
   cursor: default;
-  opacity: 0.55;
 }
 .text-size-value {
-  min-width: 4.2em;
-  text-align: center;
-  font-size: 15px;
+  min-width: 56px;
+  font-size: calc(16px * var(--ui-scale));
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 .text-size-preview {
-  margin-top: 14px;
-  padding: 6px 16px 10px;
-  border: 1px solid var(--line-soft);
-  border-radius: 14px;
-  background: var(--surface);
+  padding: 4px 12px 10px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--background);
   overflow-wrap: anywhere;
 }
-.settings-card .text-size-preview-arabic {
-  margin-top: 0;
+.text-size-preview-arabic {
   font-size: calc(31px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
-  line-height: calc(2.35 * var(--quran-line-scale, 1));
   white-space: pre-wrap;
-  color: var(--text);
 }
-.settings-card .text-size-preview-translation {
-  margin-top: 4px;
-  font-family: var(--font-urdu, Naskh), serif;
-  font-size: calc(15px * var(--urdu-scale, 1) * var(--translation-text-scale, 1));
-  line-height: calc(2.1 * var(--urdu-line-scale, 1));
-  color: var(--text-soft);
+.text-size-preview-translation {
+  font-size: calc(18px * var(--urdu-scale, 1) * var(--translation-text-scale, 1));
 }
-.text-size-reset {
-  margin-top: 14px;
-  padding-inline: 14px;
-  font-size: 14px;
+.about-card .action {
+  width: 100%;
+  text-decoration: none;
+}
+.about-card .settings-help {
+  font-variant-numeric: tabular-nums;
+}
+.about-card .settings-help a {
+  display: inline-block;
+  padding-block: 12px;
+}
+
+/* Loading, failure and crash messages. */
+.load-state {
+  margin-top: 8px;
+  padding: 48px 20px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--paper);
+  text-align: center;
+}
+.load-state h1,
+.load-state h2 {
+  font-size: calc(20px * var(--ui-scale));
+  font-weight: 600;
+}
+.load-state p {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: calc(16px * var(--ui-scale));
+}
+.load-state .action {
+  min-width: 170px;
+  margin-top: 20px;
+}
+.load-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 10px;
+}
+/* Before the app has started (index.html): the texts of the other language, and what failed. */
+:root:lang(en) #start .start-loading [lang='ur'],
+:root:lang(en) #start .start-failure [lang='ur'],
+:root:lang(en) #start .brand [lang='ur'],
+:root:lang(ur) #start .start-loading [lang='en'],
+:root:lang(ur) #start .start-failure [lang='en'],
+:root:lang(ur) #start .brand [lang='en'],
+.start-failed .start-loading,
+:root:not(.start-failed) .start-failure {
+  display: none;
+}
+/* The room of the study toolbar: the message stays in its place when the app takes over. */
+#start .load-state {
+  margin-top: 80px;
+}
+/* The page itself failed (error-boundary.tsx), so nothing around it sets margins. */
+.crash-page {
+  width: min(560px, 100% - 32px);
+  margin: 12vh auto 0;
+}
+.loading-line {
+  width: 130px;
+  height: 5px;
+  margin: 0 auto 20px;
+  border-radius: 3px;
+  background: var(--edge);
+  animation: pulse 1.2s infinite alternate;
+}
+@keyframes pulse {
+  to {
+    opacity: 0.35;
+  }
+}
+
+/* Public privacy policy and support pages (/privacy, /support). */
+.legal-page {
+  max-width: 730px;
+  margin-inline: auto;
+  padding: 16px 20px 60px;
+}
+.legal-page nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.legal-page h1 {
+  font-size: calc(24px * var(--ui-scale));
+  font-weight: 700;
+}
+.legal-page h2 {
+  margin-top: 24px;
+  font-size: calc(18px * var(--ui-scale));
+  font-weight: 600;
+}
+.legal-page p {
+  margin-top: 6px;
+  font-size: calc(16px * var(--ui-scale));
+  line-height: 1.65;
+}
+.legal-page[lang='ur'] p {
+  line-height: var(--urdu-line, 1.75);
+}
+.legal-page .legal-updated {
+  color: var(--muted);
+  font-size: calc(15px * var(--ui-scale));
+}
+.legal-page p a {
+  display: inline-block;
+  padding-block: 10px;
 }
 
 /* TEMPORARY scholar review of grammar lessons (components/topic-review.tsx). */
-.topic-meta > .reviewed-badge {
+.reviewed-badge {
   display: inline-flex;
   align-items: center;
+  align-self: start;
   gap: 5px;
-  background: var(--accent-fill);
-  color: var(--on-accent);
+  margin-top: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: calc(13px * var(--ui-scale));
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.reviewed-badge svg {
-  flex-shrink: 0;
-}
-.topic-list-heading .review-progress {
+.review-progress {
   margin-inline-start: 10px;
+  color: var(--muted);
+  font-size: calc(14px * var(--ui-scale));
+  font-weight: 400;
 }
 .review-control {
   display: flex;
-  flex: 1;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 14px;
+  gap: 0 16px;
   min-width: 0;
-  font-size: 14px;
 }
 .review-check {
   display: inline-flex;
   align-items: center;
   gap: 10px;
   min-height: 44px;
+  font-size: calc(15px * var(--ui-scale));
   font-weight: 600;
-  cursor: pointer;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
 .review-check input {
   flex-shrink: 0;
   width: 22px;
   height: 22px;
-  accent-color: var(--accent-fill);
+  margin: 0;
+  accent-color: var(--primary);
 }
 .review-name-button {
   min-height: 44px;
-  border: 0;
-  background: none;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(14px * var(--ui-scale));
   text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .review-error {
   flex-basis: 100%;
-  color: var(--danger);
-  font-size: 13px;
+  color: var(--amber);
+  font-size: calc(14px * var(--ui-scale));
 }
 .reviewer-dialog {
   width: min(420px, calc(100% - 32px));
   margin: auto;
   padding: 24px;
-  border: 1px solid var(--line);
-  border-radius: 22px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
   background: var(--paper);
-  color: var(--text);
-  box-shadow: 0 12px 60px var(--shadow);
-}
-.reviewer-dialog::backdrop {
-  background: var(--backdrop);
+  color: var(--ink);
+  box-shadow: 0 8px 28px var(--shadow);
 }
 .reviewer-dialog h2 {
-  font-size: 19px;
-  font-weight: 650;
-  color: var(--green);
+  font-size: calc(20px * var(--ui-scale));
+  font-weight: 700;
 }
 .reviewer-dialog p {
-  margin-top: 6px;
-  font-size: 14px;
+  margin-top: 4px;
   color: var(--muted);
+  font-size: calc(15px * var(--ui-scale));
 }
 .reviewer-dialog input {
   width: 100%;
-  min-height: 48px;
+  min-height: 52px;
   margin-top: 16px;
   padding: 8px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: 13px;
-  background: var(--field);
-  color: var(--text);
-  font-size: 16px;
+  border: 1px solid var(--muted);
+  border-radius: 16px;
+  background: var(--background);
+  color: var(--ink);
+  font-size: max(16px, calc(16px * var(--ui-scale)));
 }
 .reviewer-actions {
   display: flex;
@@ -3105,73 +2558,530 @@ span.plain-ayah {
   gap: 10px;
   margin-top: 18px;
 }
-.reviewer-actions button {
-  white-space: nowrap;
-}
-@media (max-width: 560px) {
-  .topic-footer {
-    flex-direction: column;
-    gap: 6px;
+
+/* Only where a pointer can hover: a tap would leave the colour on until the next one. */
+@media (hover: hover) {
+  .action:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--primary-hover);
+  }
+  .action.quiet:hover:not(:disabled, [aria-disabled='true']),
+  .round-button:hover,
+  .back-button:hover,
+  .quick-practice:hover,
+  .ayah-selector:hover:not(:disabled),
+  .choice-row button[aria-pressed='false']:hover,
+  .catalog-modes button[aria-pressed='false']:hover,
+  .segments button:not(.active):hover,
+  .related-words button:hover,
+  .ayah-grid button:hover {
+    background: var(--lime);
+  }
+  /* Muted text is too faint on that. */
+  .ayah-selector:hover:not(:disabled) small,
+  .quick-practice:hover small,
+  .related-words button:hover small {
+    color: var(--ink);
+  }
+  .collection-trigger:hover,
+  .filter-trigger:not(.active):hover,
+  .filters button:not(.active):hover,
+  .quran-word:not(.selected):hover,
+  .text-size-stepper button:hover:not([aria-disabled='true']) {
+    background: var(--wash);
+  }
+  .bottom-nav button:not(.active):hover,
+  .catalog-entry:hover,
+  .icon-button:hover,
+  .text-button:hover,
+  .plain-word:not(.selected):hover,
+  .topic-start:hover,
+  .topic-example:hover,
+  .font-option:not(.selected):hover {
+    background: var(--mint);
+  }
+  .topic-open:hover {
+    background: var(--wash);
+  }
+  .practice-option:not(.selected):hover:not(:disabled) {
+    background: var(--paper);
+  }
+  .grammar-rule:hover {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 6px;
   }
 }
-
-/* Short landscape phones: a sticky toolbar would cover too much of the Quranic text. */
+@media (min-width: 1440px) {
+  .study-layout {
+    --split-gap: 28px;
+    grid-template-columns: minmax(0, 1fr) 390px;
+  }
+}
+/* Below this a word opens in a sheet (useMobileLayout in use-study.ts). */
+@media (max-width: 1023px) {
+  :root {
+    --page-width: 850px;
+  }
+  .study-layout {
+    display: block;
+  }
+}
+@media (max-width: 760px) {
+  .topic-list {
+    grid-template-columns: 1fr;
+  }
+  .topic-tools .search-field {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 600px) {
+  :root {
+    --gutter: 16px;
+    --header-height: 60px;
+  }
+  .brand-mark {
+    width: 40px;
+    height: 40px;
+  }
+  /* A quiz is a page of its own here, like a topic. */
+  .site-header.over-quiz {
+    display: none;
+  }
+  .quiz-view {
+    margin-top: 0;
+  }
+  .quiz-bar {
+    margin: 0 calc(-1 * var(--gutter)) 16px;
+    padding: 10px var(--gutter);
+    border-bottom: 1px solid var(--border);
+    background: var(--paper);
+  }
+  .quran-word .arabic {
+    font-size: calc(29px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
+  }
+  .ayah-text,
+  .text-size-preview-arabic {
+    font-size: calc(29px * var(--quran-scale, 1) * var(--quran-text-scale, 1));
+  }
+  .catalog-dialog,
+  .ayah-picker {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    border-width: 1px 0 0;
+    border-radius: 24px 24px 0 0;
+  }
+  .catalog-dialog {
+    height: 92%;
+    max-height: none;
+  }
+  .ayah-picker {
+    max-height: 92%;
+  }
+  .ayah-picker::backdrop {
+    background: var(--backdrop);
+  }
+  .picker-header {
+    padding: 8px 16px 14px;
+  }
+  .catalog-modes,
+  .catalog-dialog .search-field,
+  .ayah-picker .search-field {
+    margin-inline: 16px;
+  }
+  /* The rows go on behind the iPhone's bar at the bottom. */
+  .catalog-list,
+  .ayah-grid {
+    padding-inline: 16px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  .quiz {
+    padding: 16px;
+  }
+  .practice-options,
+  .practice-options.four {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .practice-option {
+    min-height: 60px;
+  }
+  .practice-actions .action,
+  .practice-complete-actions .action {
+    width: 100%;
+  }
+  .topic-dialog {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .topic-shell {
+    padding-top: env(safe-area-inset-top);
+    background: var(--paper);
+  }
+  .topic-body {
+    background: var(--background);
+  }
+  .topic-heading,
+  .topic-section {
+    padding-inline: 16px;
+  }
+  .settings-card {
+    padding: 16px;
+  }
+}
+@media (min-width: 601px) {
+  :is(.catalog-dialog, .ayah-picker) .sheet-handle {
+    display: none;
+  }
+  .collection-trigger {
+    flex: 0 1 380px;
+  }
+  .ayah-selector {
+    min-width: 108px;
+  }
+  .filter-trigger {
+    padding-inline: 20px;
+  }
+  .filter-label {
+    display: inline;
+  }
+  .active-filter-dot {
+    bottom: calc(50% - 2.5px);
+    left: auto;
+    inset-inline-end: 9px;
+  }
+  /* The switch stands beside its text, not at the far end of the panel. */
+  .filter-panel .switch-row {
+    justify-content: flex-start;
+  }
+  .bottom-nav button:not(.active) .nav-label {
+    display: block;
+  }
+}
+/* Room for the longest tab name between two icons. */
+@media (max-width: 379px) {
+  .bottom-nav button:not(.active) {
+    min-width: 48px;
+    padding-inline: 12px;
+  }
+  /* A Surah found by its ayah: "Ayah 255" takes the room of the Arabic name. */
+  .catalog-entry:has(.catalog-jump) .catalog-arabic {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  :root {
+    --gutter: 12px;
+  }
+  /* The longest words fill the line at the largest text size. */
+  .ayah-tail {
+    white-space: normal;
+  }
+  .bottom-nav {
+    gap: 2px;
+    padding: 6px;
+  }
+  .bottom-nav button {
+    gap: 6px;
+  }
+  .bottom-nav button.active {
+    padding-inline: 12px;
+  }
+  .bottom-nav button:not(.active) {
+    min-width: 44px;
+    padding-inline: 10px;
+  }
+  .lesson-toolbar {
+    gap: 6px;
+  }
+  .collection-trigger {
+    padding-inline: 12px 8px;
+  }
+  .selector-chip {
+    gap: 4px;
+  }
+  .ayah-selector {
+    min-width: 76px;
+    padding-inline: 12px 8px;
+  }
+  .filter-trigger {
+    min-width: 44px;
+  }
+  .collection-trigger .selector-copy strong {
+    font-size: calc(16px * var(--ui-scale));
+  }
+  .ayah {
+    padding-inline: 12px;
+  }
+}
+/* What stands side by side elsewhere needs two rows. */
+@media (max-width: 319px) {
+  .catalog-entry:has(.catalog-jump) {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+  }
+  .catalog-jump {
+    grid-area: 2 / 2;
+    justify-self: start;
+  }
+  .topic-meta {
+    align-items: flex-start;
+    min-height: 84px;
+    padding-top: 12px;
+  }
+  .detail-navigation {
+    padding-inline: 8px;
+  }
+}
+/* Low windows, such as phones held sideways: what stays in view is as flat as it can be. */
 @media (max-height: 520px) {
+  :root {
+    --header-height: 52px;
+    --nav-space: 68px;
+  }
+  .lesson-toolbar,
+  .filter-panel {
+    margin-bottom: 8px;
+  }
+  .selector-chip,
+  .filter-trigger {
+    min-height: 48px;
+    padding-block: 4px;
+  }
+  .selector-copy {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .filter-panel {
+    max-height: calc(var(--screen) * 0.42);
+    padding: 8px 14px;
+    overflow-y: auto;
+  }
+  .active-filter-dot {
+    bottom: 6px;
+  }
+  .bottom-nav {
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    padding: 4px;
+  }
+  .bottom-nav button {
+    height: 44px;
+  }
+  .catalog-dialog {
+    height: calc(100% - 16px);
+  }
+}
+@media (max-height: 520px) and (max-width: 600px) {
+  .selector-copy small {
+    display: none;
+  }
+}
+@media (max-height: 520px) and (min-width: 601px) {
+  .filter-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+  }
+  .filter-heading {
+    flex: 1;
+    order: 1;
+  }
+  .filter-heading h2 {
+    display: none;
+  }
+  /* "Surah" and "Juz" stand in the row of the title. */
+  .catalog-shell {
+    position: relative;
+  }
+  .picker-header {
+    padding-block: 8px;
+  }
+  .catalog-modes {
+    position: absolute;
+    top: 8px;
+    inset-inline-end: 80px;
+    width: 200px;
+    margin: 0;
+    padding: 2px;
+  }
+  .catalog-modes button {
+    min-height: 44px;
+  }
+}
+/* So low that a list or a text between fixed parts would have no room: the whole sheet scrolls
+   (scrollerOf in modal.tsx), and its head stays. */
+@media (max-height: 420px) and (max-width: 600px), (max-height: 340px) {
+  .catalog-dialog,
+  .ayah-picker,
+  .sheet-content,
+  .topic-shell {
+    overflow-y: auto;
+    scroll-padding-top: 64px;
+  }
+  .sheet-content,
+  .topic-shell {
+    display: block;
+  }
+  .catalog-shell,
+  .ayah-picker-shell {
+    height: auto;
+  }
+  .word-sheet .detail-scroll,
+  .catalog-list,
+  .ayah-grid,
+  .topic-body {
+    overflow-y: visible;
+  }
+  .sheet-head,
+  .topic-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--background);
+  }
+}
+@media (max-height: 299px) {
   .study-sticky {
     position: static;
   }
 }
-
-/* Public privacy policy and support pages (/privacy, /support). */
-.legal-page {
-  max-width: 680px;
-  margin-inline: auto;
-  padding: 28px 20px 60px;
+/* Colours chosen by the reader's system: what only a colour shows gets a frame or theirs. */
+@media (forced-colors: active) {
+  .switch-track,
+  .practice-progress > span,
+  .segments button,
+  .filters button,
+  .related-words button,
+  .ayah-grid button,
+  .choice-row button,
+  .catalog-modes button,
+  .selector-chip,
+  .filter-trigger,
+  .round-button,
+  .bottom-nav button {
+    border: 1px solid;
+  }
+  .switch-row input:checked + .switch-track,
+  .switch-track::after,
+  .practice-progress > .done,
+  .active-filter-dot,
+  .split-grip,
+  .sheet-handle,
+  .loading-line,
+  .segments button.active,
+  .filters button.active,
+  .filter-trigger.active,
+  .bottom-nav button.active,
+  .choice-row button[aria-pressed='true'],
+  .catalog-modes button[aria-pressed='true'],
+  .ayah-grid button[aria-current='true'],
+  .catalog-entry[aria-current='true'] .catalog-number,
+  .plain-word.selected,
+  .marked-ayah mark {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .switch-row input:checked + .switch-track::after {
+    background: HighlightText;
+  }
+  .quran-word.selected,
+  .practice-option.selected,
+  .font-option.selected {
+    outline: 3px solid Highlight;
+  }
+  .font-option-head input {
+    appearance: auto;
+  }
 }
-.legal-page nav {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 28px;
+@media (prefers-contrast: more) {
+  body {
+    --border: var(--muted);
+    --edge: var(--muted);
+  }
 }
-.legal-page nav button {
-  min-height: 44px;
-  padding-inline: 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--paper);
+/* On paper: the text alone, or the topic or word that is open. The palette is the light one. */
+@media print {
+  html {
+    scrollbar-gutter: auto;
+  }
+  .site-header,
+  .skip-link,
+  .study-sticky,
+  .split-handle,
+  .word-detail,
+  .bottom-nav,
+  .quiz-bar,
+  .topic-header,
+  .topic-footer,
+  .topic-body > .action,
+  .word-sheet .detail-topline,
+  .detail-navigation,
+  .sheet-handle,
+  main:has(> dialog[open]) > :not([open]) {
+    display: none !important;
+  }
+  .page-shell {
+    max-width: none;
+    padding: 0;
+  }
+  .study-layout,
+  .sheet-content,
+  .topic-shell {
+    display: block;
+  }
+  .reading-card.windowed {
+    margin-top: 0 !important;
+  }
+  .reading-card.windowed .ayah {
+    content-visibility: visible;
+  }
+  .ayah,
+  .detail-card,
+  .topic-example {
+    break-inside: avoid;
+  }
+  dialog[open] {
+    display: block;
+    position: absolute;
+    inset: 0 0 auto;
+    width: auto;
+    max-width: none;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+  }
+  dialog::backdrop {
+    display: none;
+  }
+  .sheet-content,
+  .topic-shell {
+    height: auto;
+    max-height: none;
+    background: none;
+  }
+  .detail-scroll,
+  .topic-body {
+    overflow: visible;
+  }
 }
-.legal-page a {
-  display: inline-block;
-  padding-block: 10px;
-  color: var(--green);
-  text-decoration: underline;
-}
-.legal-page h1 {
-  font-size: 28px;
-  font-weight: 650;
-}
-.legal-page h2 {
-  margin-top: 26px;
-  font-size: 18px;
-  font-weight: 650;
-}
-.legal-page p {
-  margin-top: 8px;
-  line-height: 1.7;
-}
-.legal-page[lang='ur'] p {
-  line-height: 2.1;
-}
-.legal-page .legal-updated {
-  color: var(--muted);
-  font-size: 14px;
-}
-.about-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 20px;
-}
-.about-links a {
-  padding-block: 10px;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
 }

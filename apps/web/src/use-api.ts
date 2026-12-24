@@ -4,16 +4,18 @@ import type {
   GrammarTopicSummary,
   PracticeOption,
   PracticeQuestion,
+  QuestionAyah,
   ResolvedTopicExample,
 } from '@quran-grammar/core';
+import { loadResource, type LoadError } from './load-resource';
 
 /** Practice questions for one grammar topic or the Al-Fatihah quick-practice set. */
 export type PracticeFilter = { readonly topicId: string } | { readonly set: 'fatihah' };
 
 export interface ApiResource<T> {
   readonly data: T | null;
-  readonly loading: boolean;
-  readonly error: boolean;
+  /** Without data and without an error it is loading. */
+  readonly error: LoadError | null;
   readonly retry: () => void;
 }
 
@@ -87,6 +89,16 @@ function isOption(value: unknown): value is PracticeOption {
   );
 }
 
+function isQuestionAyah(value: unknown): value is QuestionAyah {
+  return (
+    isRecord(value) &&
+    isText(value.wordArabic) &&
+    isString(value.wordArabicIndoPak) &&
+    isText(value.ayahArabic) &&
+    isString(value.ayahArabicIndoPak)
+  );
+}
+
 function isPracticeQuestion(value: unknown): value is PracticeQuestion {
   if (
     !isRecord(value) ||
@@ -98,77 +110,51 @@ function isPracticeQuestion(value: unknown): value is PracticeQuestion {
     !isText(value.correctOptionId) ||
     !isString(value.explanationUrdu) ||
     !(value.topicId === null || isTopicId(value.topicId)) ||
-    !questionKinds.has(value.kind as string)
+    !questionKinds.has(value.kind as string) ||
+    !(value.ayah === undefined || isQuestionAyah(value.ayah))
   )
     return false;
   const ids = (value.options as PracticeOption[]).map((option) => option.id);
   return new Set(ids).size === ids.length && ids.includes(value.correctOptionId);
 }
 
-const base = () => (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-
 // Grammar content is static for a deployment, so successful responses are reused in-session.
 const cache = new Map<string, unknown>();
 
-/**
- * Fetch and validate one API resource. Mirrors use-study.ts: VITE_API_URL base, abort on
- * change/unmount, 15 s timeout, one silent retry for transient network errors, manual retry.
- */
+/** One resource of the API (load-resource.ts), given up when the path changes or on unmounting. */
 function useApiResource<T>(
   path: string | null,
   parse: (payload: unknown) => T | null,
 ): ApiResource<T> {
-  const [state, setState] = useState<{ path: string | null; data: T | null; error: boolean }>(
-    () => ({ path, data: path && cache.has(path) ? (cache.get(path) as T) : null, error: false }),
-  );
+  const [state, setState] = useState<{
+    path: string | null;
+    data: T | null;
+    error: LoadError | null;
+  }>(() => ({ path, data: ((path && cache.get(path)) as T | undefined) || null, error: null }));
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!path) return;
     if (cache.has(path)) {
-      setState({ path, data: cache.get(path) as T, error: false });
+      setState({ path, data: cache.get(path) as T, error: null });
       return;
     }
     const controller = new AbortController();
     let active = true;
-    let timeout = 0;
-    setState({ path, data: null, error: false });
-    const load = async (tries: number): Promise<T> => {
-      window.clearTimeout(timeout);
-      timeout = window.setTimeout(() => controller.abort(), 15000);
-      try {
-        const response = await fetch(`${base()}${path}`, { signal: controller.signal });
-        if (!response.ok) throw Object.assign(new Error('Unavailable'), { final: response.status < 500 });
-        const parsed = parse(await response.json());
-        if (parsed === null) throw Object.assign(new Error('Invalid payload'), { final: true });
-        return parsed;
-      } catch (error) {
-        const final = controller.signal.aborted || (error as { final?: boolean }).final;
-        if (final || tries <= 0) throw error;
-        await new Promise((resolve) => window.setTimeout(resolve, 600));
-        return load(tries - 1);
-      }
-    };
-    load(1)
-      .then((data) => {
-        cache.set(path, data);
-        if (active) setState({ path, data, error: false });
-      })
-      .catch(() => {
-        if (active) setState({ path, data: null, error: true });
-      })
-      .finally(() => window.clearTimeout(timeout));
+    setState({ path, data: null, error: null });
+    void loadResource(path, parse, controller, 'content').then((result) => {
+      if ('data' in result) cache.set(path, result.data);
+      if (active) setState({ path, data: null, error: null, ...result });
+    });
     return () => {
       active = false;
       controller.abort();
-      window.clearTimeout(timeout);
     };
     // `parse` only depends on values already encoded in `path`.
   }, [path, attempt]);
   const current = state.path === path;
   return {
     data: current ? state.data : null,
-    loading: !!path && !(current && (state.data !== null || state.error)),
-    error: current && state.error,
+    error: current ? state.error : null,
     retry: () => setAttempt((value) => value + 1),
   };
 }
@@ -201,6 +187,7 @@ export function usePractice(filter: PracticeFilter | null): ApiResource<readonly
   return useApiResource(path, (payload) =>
     isRecord(payload) &&
     Array.isArray(payload.questions) &&
+    payload.questions.length > 0 &&
     payload.questions.every(
       (question) => isPracticeQuestion(question) && question.topicId === topicId,
     )

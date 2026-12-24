@@ -3,15 +3,37 @@
   <head>
     <meta charset="UTF-8" />
     <script>
-      // Apply Settings → Theme before first paint (no flash of the other palette); see use-theme.ts.
+      // Apply Settings → Theme and the interface language before the first paint, which does not wait
+      // for the app (no flash of the other one); see use-theme.ts and use-interface-language.ts.
+      var root = document.documentElement;
       try {
         var theme = localStorage.getItem('quran-grammar.theme');
-        if (theme === 'light' || theme === 'dark' || theme === 'system')
-          document.documentElement.dataset.theme = theme;
+        if (theme === 'light' || theme === 'dark' || theme === 'system') root.dataset.theme = theme;
+        if (localStorage.getItem('quran-grammar.ui-language') === 'ur') {
+          root.lang = 'ur';
+          root.dir = 'rtl';
+        }
       } catch (error) {}
+      // The app's script did not arrive or cannot run: #start says so. A running app has replaced it.
+      addEventListener(
+        'error',
+        function (event) {
+          if (event.error || event.target.tagName === 'SCRIPT') root.classList.add('start-failed');
+        },
+        true,
+      );
     </script>
+    <noscript>
+      <style>
+        .start-loading {
+          display: none;
+        }
+      </style>
+    </noscript>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#184e40" />
+    <!-- The page backgrounds, light first: use-theme.ts picks one when the theme is not "System". -->
+    <meta name="theme-color" content="#f7f8ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1713" media="(prefers-color-scheme: dark)" />
     <meta
       name="description"
       content="قرآن کے الفاظ، مادے، ابواب، صرف اور نحو کا آسان اردو مطالعہ۔"
@@ -28,7 +50,41 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon.png" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- What is there before the app (src/main.tsx): its first screen, in both languages. -->
+      <div id="start">
+        <header class="site-header ui">
+          <span class="brand">
+            <img class="brand-mark" src="/brand/logo.png" width="44" height="44" alt="" />
+            <span lang="en">Quran Grammar</span>
+            <span lang="ur">قرآن گرامر</span>
+          </span>
+        </header>
+        <main class="page-shell">
+          <div class="load-state ui">
+            <noscript>
+              <h2 lang="en" dir="ltr">Please turn on JavaScript to use Quran Grammar.</h2>
+              <h2 lang="ur" dir="rtl">قرآن گرامر استعمال کرنے کے لیے جاوا اسکرپٹ آن کریں۔</h2>
+            </noscript>
+            <div class="start-loading">
+              <div class="loading-line"></div>
+              <h2 lang="en">Loading study content…</h2>
+              <h2 lang="ur">مطالعے کا مواد حاصل کیا جا رہا ہے…</h2>
+            </div>
+            <div class="start-failure" role="alert">
+              <h2 lang="en">Could not load the study content.</h2>
+              <h2 lang="ur">مطالعے کا مواد حاصل نہیں ہو سکا۔</h2>
+              <p lang="en">Check your connection and try again.</p>
+              <p lang="ur">انٹرنیٹ کنکشن چیک کریں اور دوبارہ کوشش کریں۔</p>
+              <button class="action" type="button" onclick="location.reload()">
+                <span lang="en">Try again</span>
+                <span lang="ur">دوبارہ کوشش کریں</span>
+              </button>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

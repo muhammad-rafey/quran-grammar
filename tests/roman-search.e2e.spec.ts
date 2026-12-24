@@ -19,7 +19,7 @@ test('topic search finds مرکبِ اضافی from Roman Urdu and opens it', as
   await loadStudy(page);
   await openPracticeGrammar(page);
   const search = page.getByRole('searchbox', { name: 'Search topics' });
-  await expect(search).toHaveAttribute('placeholder', 'Search topics in English, Urdu or Roman Urdu');
+  await expect(search).toHaveAttribute('placeholder', 'Search, e.g. noun, ism, اسم');
   const items = page.locator('.topic-item');
   await expect(items.first()).toBeVisible();
 
@@ -57,14 +57,14 @@ test('topic search hint is translated in the Urdu interface', async ({ page }) =
   await loadStudy(page);
   await page.locator('.bottom-nav button').nth(1).click();
   const search = page.getByRole('searchbox', { name: 'موضوعات تلاش کریں' });
-  await expect(search).toHaveAttribute('placeholder', 'موضوعات اردو، رومن اردو یا انگریزی میں تلاش کریں');
+  await expect(search).toHaveAttribute('placeholder', 'تلاش کریں، مثلاً اسم، ism، noun');
   await search.fill('muraqab e izafi');
   await expect(page.locator('.topic-item').first()).toHaveAttribute('data-topic', 'idafa');
 });
 
 test('the surah list accepts Roman spellings of the Arabic and Urdu names', async ({ page }) => {
   await loadStudy(page);
-  await page.getByRole('button', { name: 'Select surah', exact: true }).click();
+  await page.getByRole('button', { name: /^Select surah/ }).click();
   const catalog = page.getByRole('dialog', { name: 'Select surah', exact: true });
   const search = catalog.getByRole('searchbox', { name: 'Search surahs by name or number' });
   const rows = catalog.locator('[data-surah]');

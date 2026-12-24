@@ -1,10 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useSetting } from './use-setting';
 
-const preferenceKey = 'quran-grammar.split-width';
-
-/** Narrowest word-study panel (px). Mirrored by the clamp() in `.study-layout[data-split]`. */
+/** Narrowest word-study panel (px). */
 export const minDetailWidth = 280;
-/** Narrowest Quran reading area (px). Mirrored by the clamp() in `.study-layout[data-split]`. */
+/** Narrowest Quran reading area (px). */
 export const minReadingWidth = 420;
 
 /**
@@ -17,13 +15,9 @@ function isFraction(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 && value < 1;
 }
 
-function readPreference(): SplitWidth {
-  try {
-    const stored = Number(localStorage.getItem(preferenceKey) ?? NaN);
-    return isFraction(stored) ? stored : null;
-  } catch {
-    return null;
-  }
+function parse(stored: string | null): SplitWidth {
+  const width = Number(stored ?? NaN);
+  return isFraction(width) ? width : null;
 }
 
 /** The fraction limits that keep both columns at or above their minimum widths. */
@@ -32,6 +26,16 @@ export function splitLimits(available: number) {
   const min = Math.min(1, minDetailWidth / available);
   const max = Math.max(min, (available - minReadingWidth) / available);
   return { min, max };
+}
+
+/**
+ * Both columns, for this share of the panel; the limits apply again whenever the window changes.
+ * Written to the layout itself: a custom property would be inherited by every word of the text, and
+ * Safari needed a third of a second for each step of the divider in Al-Baqarah.
+ */
+export function splitColumns(fraction: number) {
+  const available = '(100% - var(--split-gap))';
+  return `minmax(0, 1fr) clamp(${minDetailWidth}px, ${fraction} * ${available}, ${available} - ${minReadingWidth}px)`;
 }
 
 /** Four decimals are finer than a pixel at any realistic width and keep storage tidy. */
@@ -44,18 +48,12 @@ export function clampSplit(fraction: number, available: number) {
   return Math.min(max, Math.max(min, fraction));
 }
 
-/** Desktop splitter position, persisted locally like the other reading preferences. */
+const serialize = (split: SplitWidth) => (split === null ? null : String(split));
+
+/** The place of the divider on wide screens. If it cannot be saved, the width still applies. */
 export function useSplitWidth() {
-  const [split, setSplit] = useState<SplitWidth>(readPreference);
-  const changeSplit = useCallback((next: SplitWidth) => {
-    const value = next === null || !isFraction(next) ? null : roundSplit(next);
-    setSplit(value);
-    try {
-      if (value === null) localStorage.removeItem(preferenceKey);
-      else localStorage.setItem(preferenceKey, String(value));
-    } catch {
-      // Storage can be unavailable (private mode, blocked site data); the width still applies.
-    }
-  }, []);
+  const { value: split, change } = useSetting('quran-grammar.split-width', parse, serialize);
+  const changeSplit = (next: SplitWidth) =>
+    change(next === null || !isFraction(next) ? null : roundSplit(next));
   return { split, changeSplit };
 }

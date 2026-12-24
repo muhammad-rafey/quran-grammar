@@ -3,9 +3,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   defaultFontIds,
+  drawnSigns,
   fontsForRole,
+  headword,
+  isUrduRemark,
+  quranForm,
   quranText,
   quranWordGap,
+  quranWordEndRoom,
   quranWordGapExtra,
   quranAyahEndGap,
   spaceQuranText,
@@ -13,6 +18,7 @@ import {
   resolveFont,
   type FontRole,
 } from './fonts';
+import { studies } from './registry';
 
 const root = new URL('../../../', import.meta.url);
 const folders = ['apps/web/public/fonts/', 'apps/mobile/assets/fonts/'].map(
@@ -100,8 +106,10 @@ test('registry entries are complete and plausible', () => {
   for (const font of readingFonts) {
     assert.ok(font.label.trim() && font.labelUrdu.trim(), `${font.id} labels`);
     assert.ok(font.scale >= 0.6 && font.scale <= 1.6, `${font.id} scale`);
-    const { ascent, descent, inkTop, inkBottom } = font.metrics;
+    const { ascent, descent, inkTop, inkBottom, inkPeak, inkSide, space } = font.metrics;
     for (const value of [ascent, descent, inkTop, inkBottom]) assert.ok(value > 0 && value < 4);
+    if (inkPeak !== undefined) assert.ok(inkPeak > inkTop && inkPeak < 4, font.id);
+    for (const value of [inkSide, space]) assert.ok(value > 0 && value < 1);
     assert.equal(Boolean(font.coverageNote), Boolean(font.coverageNoteUrdu), `${font.id} notes`);
   }
 });
@@ -135,7 +143,14 @@ test('mobile font assets and web @font-face cover every registry family', () => 
     );
     assert.match(css, face, `fonts.css lacks ${family}`);
   }
-  assert.equal(css.match(/@font-face {/g)?.length, families.length);
+  // Besides, only the space of a font whose own is too tight (`tightSpaces`).
+  const faces = css.match(/@font-face {[^}]*}/g) ?? [];
+  const spaces = faces.filter((face) => face.includes('unicode-range: U+20, U+A0;'));
+  assert.equal(faces.length - spaces.length, families.length);
+  assert.deepEqual(
+    spaces.map((face) => /font-family: '(\w+)'/.exec(face)?.[1]),
+    readingFonts.filter((font) => font.tightSpaces).map((font) => font.family),
+  );
 });
 
 test('every Quran font declares its orthography; Urdu fonts do not', () => {
@@ -171,6 +186,19 @@ test('IndoPak running text gets wider word gaps, wider still after an overhangin
   assert.equal(quranWordGap('الۡقَيُّوۡمُ \uE01A', indoPak), spaces(7) + '\u2060 ');
   assert.equal(quranWordGap('هُوَۙ', uthmani), ' ');
   assert.equal(quranWordGapExtra('هُوَۙ', indoPak), 0.7);
+  // The mark before the last vowel sign (2:30:17; 13:13:16, with a space), the sajdah sign
+  // (13:15:11) and U+06EB (18:14:12).
+  for (const ending of [
+    '\u0621\u06DA\u064E',
+    '\u0647\u06DA \u0650',
+    '\u0644\u0650\u06E9',
+    '\u0627\u06EB',
+  ])
+    assert.equal(quranWordGapExtra(ending, indoPak), 0.7);
+  // A word in a box of its own keeps that room without the usual gap.
+  assert.equal(quranWordEndRoom('هُوَۙ', indoPak), 0.5);
+  assert.equal(quranWordEndRoom('اِلٰهَ', indoPak), 0);
+  assert.equal(quranWordEndRoom('هُوَۙ', uthmani), 0);
   assert.equal(quranWordGapExtra('هُوَ', uthmani), 0);
   for (const font of [indoPak, uthmani]) {
     // Ordinary spaces only: Al Qalam has no thin/en/figure spaces (fallback glyphs broke
@@ -190,5 +218,57 @@ test('IndoPak running text gets wider word gaps, wider still after an overhangin
     ['اللّٰهُ', 'لَاۤ', 'اِلٰهَ', 'اِلَّا', 'هُوَۙ'].join(spaces(3)) + spaces(7) + '\u2060 ' + 'الۡحَىُّ',
   );
   assert.equal(spaceQuranText(' الۡحَىُّ', indoPak, 'هُوَۙ'), `${spaces(7)}\u2060 الۡحَىُّ`);
+  // 2:30:17: the vowel sign after the mark does not hide it.
+  assert.equal(spaceQuranText('الدِّمَآءَۚ وَ', indoPak), `الدِّمَآءَۚ${spaces(7)}\u2060 وَ`);
   assert.equal(spaceQuranText('هُوَۙ الۡحَىُّ', uthmani), 'هُوَۙ الۡحَىُّ');
+});
+
+test('signs that a font prints over each other are drawn apart, and stay the same signs', () => {
+  const qalam = resolveFont('quran', 'al-qalam-quran-majeed');
+  const naskh = resolveFont('quran', 'noto-naskh-quran');
+  // 2:2 has the three dots first; only when they come last does Al Qalam put them above the others.
+  assert.equal(
+    drawnSigns('\u0628\u064E\u06DB\u06DA\u06D6', qalam),
+    '\u0628\u064E\u06DA\u06D6\u06DB',
+  );
+  // 2:21: the same madd, in the code that Noto Naskh sets above the small alif.
+  assert.equal(
+    drawnSigns('\u064A\u064E\u0640\u0670\u0653', naskh),
+    '\u064A\u064E\u0640\u0670\u06E4',
+  );
+  assert.equal(resolveFont('urdu', null).signs, naskh.signs);
+
+  const signs = (text: string) => [...text.replaceAll('\u06E4', '\u0653')].sort().join('');
+  const changed = { [qalam.id]: 0, [naskh.id]: 0 };
+  for (const word of studies.flatMap((study) => study.words))
+    for (const font of fontsForRole('quran')) {
+      const stored = (font.script === 'indopak' && word.arabicIndoPak) || word.arabic;
+      const drawn = quranText(word, font);
+      assert.equal(drawnSigns(drawn, font), drawn, word.id);
+      if (drawn === stored) continue;
+      assert.equal(signs(drawn), signs(stored), word.id);
+      changed[font.id]! += 1;
+    }
+  assert.ok(changed[qalam.id]! > 0 && changed[naskh.id]! > 1000, JSON.stringify(changed));
+  assert.equal(Object.keys(changed).length, 2);
+});
+
+test('the word page: headwords without their number in the Corpus, Urdu remarks among the forms', () => {
+  const qalam = resolveFont('quran', 'al-qalam-quran-majeed');
+  assert.equal(headword('مَع2'), 'مَع');
+  assert.equal(headword('مِنْ + هَا'), 'مِنْ + هَا');
+  // Al Qalam's space is too narrow to tell the letters of a root apart.
+  assert.equal(quranForm('أ ل ه', qalam), 'أ   ل   ه');
+  assert.equal(quranForm('أ ل ه', resolveFont('quran', null)), 'أ ل ه');
+
+  const remarks = new Set<string>();
+  for (const study of studies) {
+    for (const word of study.words) assert.doesNotMatch(headword(word.lemma ?? ''), /\d/, word.id);
+    for (const [id, verb] of Object.entries(study.verbForms)) {
+      assert.ok(!isUrduRemark(verb.past), id);
+      for (const form of [verb.present, verb.pattern]) if (isUrduRemark(form)) remarks.add(form);
+    }
+  }
+  assert.ok(remarks.has('مضارع مستعمل نہیں (فعلِ جامد)'));
+  for (const remark of remarks) assert.match(remark, /\(.+\)$/);
 });

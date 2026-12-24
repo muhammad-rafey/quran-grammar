@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isStudyData, type StudyData } from '@quran-grammar/core';
+import { loadResource, type LoadError } from './load-resource';
 
 // Recently viewed chapters, so returning to one (browser Back, a topic example) is instant.
 const recent = new Map<number, StudyData>();
@@ -12,55 +13,58 @@ function remember(study: StudyData) {
 
 export function useStudy(surahNumber: number) {
   const [data, setData] = useState<StudyData | null>(() => recent.get(surahNumber) ?? null);
-  const [failedSurah, setFailedSurah] = useState<number | null>(null);
+  const [failure, setFailure] = useState<{ surah: number; error: LoadError } | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const cached = recent.get(surahNumber);
     if (cached) {
       remember(cached);
       setData(cached);
-      setFailedSurah(null);
+      setFailure(null);
       return;
     }
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 15000);
     let active = true;
-    setFailedSurah(null);
-    const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-    fetch(`${base}/api/v1/surahs/${surahNumber}`, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error('Study unavailable');
-        const payload: unknown = await response.json();
-        if (!isStudyData(payload) || payload.surah.number !== surahNumber)
-          throw new Error('Invalid study');
-        remember(payload);
-        if (active) setData(payload);
-      })
-      .catch(() => {
-        if (active) setFailedSurah(surahNumber);
-      })
-      .finally(() => window.clearTimeout(timeout));
+    setFailure(null);
+    const parse = (payload: unknown) =>
+      isStudyData(payload) && payload.surah.number === surahNumber ? payload : null;
+    void loadResource(`/api/v1/surahs/${surahNumber}`, parse, controller, 'study').then(
+      (result) => {
+        if ('data' in result) remember(result.data);
+        if (!active) return;
+        if ('data' in result) setData(result.data);
+        else setFailure({ surah: surahNumber, error: result.error });
+      },
+    );
     return () => {
       active = false;
       controller.abort();
-      window.clearTimeout(timeout);
     };
   }, [attempt, surahNumber]);
   const current = data?.surah.number === surahNumber ? data : (recent.get(surahNumber) ?? null);
   return {
     data: current,
-    error: failedSurah === surahNumber,
+    error: failure?.surah === surahNumber ? failure.error : null,
     retry: () => setAttempt((value) => value + 1),
   };
 }
 
-export function useMobileLayout() {
-  const [mobile, setMobile] = useState(() => matchMedia('(max-width: 1023px)').matches);
+/** Whether the window has at most this width; also the limits of the media queries in styles.css. */
+function useNarrowWindow(maxWidth: number) {
+  const query = `(max-width: ${maxWidth}px)`;
+  const [narrow, setNarrow] = useState(() => matchMedia(query).matches);
   useEffect(() => {
-    const media = matchMedia('(max-width: 1023px)');
-    const update = () => setMobile(media.matches);
+    const media = matchMedia(query);
+    const update = () => setNarrow(media.matches);
+    update();
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
-  }, []);
-  return mobile;
+  }, [query]);
+  return narrow;
 }
+
+/** No room for the word panel beside the Quranic text: a word opens in a sheet. */
+export const useMobileLayout = () => useNarrowWindow(1023);
+
+/** A phone: pickers are sheets and a grammar topic fills the screen. */
+export const usePhoneLayout = () => useNarrowWindow(600);

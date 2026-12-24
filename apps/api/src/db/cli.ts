@@ -9,6 +9,7 @@
  *   sync-postgres          load Postgres through $QG_PSQL, then verify by reading every table back
  *   verify-postgres        verify Postgres through $QG_PSQL
  *   postgres-role-sql      print the SQL that creates the API's read-only role (run once, as postgres)
+ *   postgres-error-log-sql print the SQL that creates the error log and its role (run once, as postgres)
  *
  * QG_PSQL is a psql command line, for example `psql "postgresql://…"` or
  * `ssh <server> docker exec -i supabase-db psql -U postgres -d postgres`. Never commit it.
@@ -23,6 +24,7 @@ import { rowsToGrammar, rowsToStudies, studiesToRows, type ContentRows } from '@
 import { readSqlite, writeSqlite } from './sqlite';
 import { buildPostgresSql, readPostgres, runPsql } from './postgres';
 import { contentSha256, contentVersion, type ContentVersion } from './version';
+import { postgresErrorLogSql } from './error-log-sql';
 import { postgresRoleSql } from './role';
 
 const root = resolve(fileURLToPath(new URL('../../../../', import.meta.url)));
@@ -148,9 +150,12 @@ switch (command) {
   case 'postgres-role-sql':
     process.stdout.write(postgresRoleSql());
     break;
+  case 'postgres-error-log-sql':
+    process.stdout.write(postgresErrorLogSql());
+    break;
   default:
     console.log(
-      'Usage: cli.ts sqlite [file] | mobile [file] | verify-sqlite [file] | postgres-sql [file] | sync-postgres | verify-postgres | postgres-role-sql',
+      'Usage: cli.ts sqlite [file] | mobile [file] | verify-sqlite [file] | postgres-sql [file] | sync-postgres | verify-postgres | postgres-role-sql | postgres-error-log-sql',
     );
     process.exitCode = command === 'help' ? 0 : 1;
 }

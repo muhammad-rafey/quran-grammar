@@ -8,8 +8,10 @@
  * chapter loads in a fixed number of statements, independent of its word count.
  */
 import {
+  ayahOfWord,
   joinIndoPak,
   toResolvedOption,
+  withQuestionAyah,
   type GrammarTopicDetail,
   type GrammarTopicSummary,
   type PracticeOption,
@@ -377,7 +379,7 @@ export async function loadPracticeQuestions(
   if (!byTopic && filter.set !== 'fatihah') return [];
   const where = byTopic ? 'q.topic_id = ?' : "q.topic_id is null and q.kind = 'fatihah'";
   const params = byTopic ? [filter.topicId] : [];
-  const [questions, options] = await Promise.all([
+  const [questions, options, ayahWords] = await Promise.all([
     exec.all<{
       id: string;
       topic_id: string | null;
@@ -408,25 +410,46 @@ export async function loadPracticeQuestions(
         where ${where} order by o.question_id, o.position`,
       params,
     ),
+    // The words of each ayah that a question about a word shows (see withQuestionAyah).
+    exec.all<{ id: string; arabic: string; arabic_indopak: string | null }>(
+      `select distinct w.id, w.surah, w.ayah, w.position, w.arabic, w.arabic_indopak
+         from practice_questions q
+         join words x on x.id = q.word_id
+         join words w on w.surah = x.surah and w.ayah = x.ayah
+        where ${where} and q.kind = 'concept'
+        order by w.surah, w.ayah, w.position`,
+      params,
+    ),
   ]);
+  const ayahs = groupBy(
+    ayahWords.map(({ id, arabic, arabic_indopak }) => ({
+      id,
+      arabic,
+      arabicIndoPak: arabic_indopak,
+    })),
+    (word) => ayahOfWord(word.id),
+  );
   const optionsByQuestion = groupBy(options, (row) => row.question_id);
-  return questions.map(
-    (row): PracticeQuestion => ({
-      id: row.id,
-      promptUrdu: row.prompt_urdu,
-      options: (optionsByQuestion.get(row.id) ?? []).map((option) =>
-        toResolvedOption(
-          option,
-          option.word_arabic === null
-            ? null
-            : { arabic: option.word_arabic, arabicIndoPak: option.word_arabic_indopak },
+  return questions.map((row) =>
+    withQuestionAyah(
+      {
+        id: row.id,
+        promptUrdu: row.prompt_urdu,
+        options: (optionsByQuestion.get(row.id) ?? []).map((option) =>
+          toResolvedOption(
+            option,
+            option.word_arabic === null
+              ? null
+              : { arabic: option.word_arabic, arabicIndoPak: option.word_arabic_indopak },
+          ),
         ),
-      ),
-      correctOptionId: row.correct_option_id,
-      explanationUrdu: row.explanation_urdu,
-      wordId: row.word_id,
-      topicId: row.topic_id,
-      kind: row.kind,
-    }),
+        correctOptionId: row.correct_option_id,
+        explanationUrdu: row.explanation_urdu,
+        wordId: row.word_id,
+        topicId: row.topic_id,
+        kind: row.kind,
+      },
+      (row.word_id && ayahs.get(ayahOfWord(row.word_id))) || [],
+    ),
   );
 }

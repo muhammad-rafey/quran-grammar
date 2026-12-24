@@ -74,3 +74,21 @@ test('dragging cancels a pending jump and repeated failures give up', () => {
   assert.equal(jump.failed(4), 'none', 'third failure exceeds the limit');
   assert.equal(jump.pendingFor(4), false);
 });
+
+test('a jump leads to the start of its ayah, unless a part of it is to be above the screen', () => {
+  const jump = new AyahJump();
+  jump.request(2, 282, 0.4);
+  assert.deepEqual([jump.targetAyah(2), jump.targetPart(2), jump.targetPart(3)], [282, 0.4, 0]);
+  jump.request(2, 255);
+  assert.equal(jump.targetPart(2), 0);
+  jump.cancel();
+  assert.equal(jump.targetPart(2), 0);
+});
+
+test('a jump back from a word page shows that word, in its own chapter only', () => {
+  const jump = new AyahJump();
+  jump.request(2, 282, 0, '2:282:100');
+  assert.deepEqual([jump.targetWord(2), jump.targetWord(3)], ['2:282:100', null]);
+  jump.request(2, 282);
+  assert.equal(jump.targetWord(2), null);
+});

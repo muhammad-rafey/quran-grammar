@@ -55,12 +55,11 @@ test('Quran and Urdu fonts are chosen in Settings, applied everywhere and persis
   const detail = page.locator('.word-detail');
   const explanation = detail.locator('.root-meaning p').first();
 
-  // Defaults keep today's faces: Amiri Quran for the Quran, Naskh for explanations, Nastaliq
-  // for word meanings.
+  // Amiri Quran for the Quran and Naskh for all Urdu, as in the phone apps.
   await expectFamily(page.locator('.quran-word .arabic').first(), defaults.quran);
   await expectFamily(detail.locator('#detail-title'), defaults.quran);
   await expectFamily(explanation, defaults.urdu);
-  await expect(page.locator('.word-meaning').first()).toHaveCSS('font-family', /^["']?Nastaliq/);
+  await expectFamily(page.locator('.word-meaning').first(), defaults.urdu);
 
   await nav(page, 'Settings');
   await expect(page.getByRole('heading', { name: 'Fonts', exact: true })).toBeVisible();
@@ -71,7 +70,7 @@ test('Quran and Urdu fonts are chosen in Settings, applied everywhere and persis
     for (const font of fontsForRole(role)) {
       if (font.webDownloadMB && font.id !== defaults[role].id) {
         // A large font is only downloaded once chosen: its option says so instead of a preview.
-        const option = page.locator(`.font-option[data-font="${font.id}"]`);
+        const option = page.locator(`.font-option[data-option="${font.id}"]`);
         await expect(option.locator('.font-preview-text')).toHaveCount(0);
         await expect(option).toContainText(`${font.webDownloadMB} MB`);
         expect(
@@ -83,13 +82,13 @@ test('Quran and Urdu fonts are chosen in Settings, applied everywhere and persis
         continue;
       }
       // Each option previews the current chapter's first ayah in its own font.
-      const preview = page.locator(`.font-option[data-font="${font.id}"] .font-preview-text`);
+      const preview = page.locator(`.font-option[data-option="${font.id}"] .font-preview-text`);
       await expect(preview).toContainText(
         role === 'quran' ? quranText(firstWord, font) : translation.slice(0, 12),
       );
       await expectFamily(preview, font);
       if (font.coverageNote)
-        await expect(page.locator(`.font-option[data-font="${font.id}"]`)).toContainText(
+        await expect(page.locator(`.font-option[data-option="${font.id}"]`)).toContainText(
           font.coverageNote,
         );
     }
@@ -104,9 +103,10 @@ test('Quran and Urdu fonts are chosen in Settings, applied everywhere and persis
   await expectFamily(detail.locator('#detail-title'), quran);
   await expectFamily(explanation, urdu);
   await expectFamily(page.locator('.ayah-translation').first(), urdu);
-  if (urdu.id !== defaults.urdu.id) await expectFamily(page.locator('.word-meaning').first(), urdu);
-  // Arabic roots and headwords stay in Naskh; interface text keeps its own font.
-  await expect(detail.locator('.root-pair strong').first()).toHaveCSS('font-family', /^["']?Naskh/);
+  await expectFamily(page.locator('.word-meaning').first(), urdu);
+  // Roots and headwords are Arabic: they follow the Quran font.
+  await expectFamily(detail.locator('.root-letters'), quran);
+  await expectFamily(detail.locator('.lemma'), quran);
 
   // Plain (continuous) text uses the chosen Quran font too.
   await nav(page, 'Settings');
@@ -143,7 +143,7 @@ test('Quran and Urdu fonts are chosen in Settings, applied everywhere and persis
   const next = urduFonts[(urduFonts.findIndex((font) => font.id === urdu.id) + 1) % urduFonts.length];
   await expect(urduGroup.getByRole('radio', { name: next.label, exact: true })).toBeChecked();
   await expect(urduGroup.getByRole('radio', { name: next.label, exact: true })).toBeFocused();
-  await page.getByRole('button', { name: 'اردو', exact: true }).click();
+  await page.locator('.settings-view').getByRole('button', { name: 'اردو', exact: true }).click();
   await expect(
     fontGroup(page, 'اردو فونٹ').getByRole('radio', { name: next.labelUrdu, exact: true }),
   ).toBeChecked();
@@ -236,13 +236,13 @@ test('an IndoPak font shows the IndoPak text; Uthmani fonts keep the stored text
   // No Madani alif wasla (U+0671) anywhere in the Quranic text.
   for (const text of await words.allTextContents()) expect(text).not.toContain('\u0671');
   await expect(page.locator('.word-detail #detail-title')).toHaveText(indoPak[0]!);
-  await expect(page.locator('.quran-word').first()).toHaveAttribute(
-    'aria-label',
-    new RegExp(`^${indoPak[0]}،`),
+  await expect(page.locator('.quran-word').first()).toHaveAccessibleName(
+    new RegExp(`^${indoPak[0]}`),
   );
 
   await nav(page, 'Settings');
-  const preview = (id: string) => page.locator(`.font-option[data-font="${id}"] .font-preview-text`);
+  const preview = (id: string) =>
+    page.locator(`.font-option[data-option="${id}"] .font-preview-text`);
   await expect(preview('al-qalam-quran-majeed')).toContainText(indoPak.slice(0, 4).join(' '));
   await expect(preview(defaultFontIds.quran)).toContainText('\u0671');
   // Plain (continuous) text follows the font too.
@@ -277,16 +277,17 @@ test('an IndoPak font shows IndoPak text in topic examples and practice options'
 
   await page.locator('.word-detail .grammar-rule[data-rule="genitive"]').click();
   const dialog = page.locator('dialog.topic-dialog[open]');
-  await expect(dialog.locator('.topic-example')).toHaveCount(topic.examples.length);
-  await expectFamily(dialog.locator('.topic-ayah').first(), byId('al-qalam-quran-majeed'));
-  // Each annotated example highlights its own word inside the IndoPak ayah.
-  await expect(dialog.locator('.topic-example mark')).toHaveText(
-    topic.examples.map((example) => example.wordArabicIndoPak),
+  const examples = [...topic.examples, ...topic.quranicExamples];
+  await expect(dialog.locator('.topic-example')).toHaveCount(examples.length);
+  await expect(dialog.locator('.topic-more .topic-example')).toHaveCount(
+    topic.quranicExamples.length,
   );
-  await expect(dialog.locator('.topic-more .arabic')).toHaveText(
-    topic.quranicExamples.map((example) => example.wordArabicIndoPak),
-  );
-  for (const text of await dialog.locator('.topic-ayah, .topic-more .arabic').allTextContents())
+  await expectFamily(dialog.locator('.marked-ayah').first(), byId('al-qalam-quran-majeed'));
+  // Each example names its word and highlights it inside the IndoPak ayah.
+  const exampleWords = examples.map((example) => example.wordArabicIndoPak);
+  await expect(dialog.locator('.topic-example mark')).toHaveText(exampleWords);
+  await expect(dialog.locator('.topic-example-head .arabic')).toHaveText(exampleWords);
+  for (const text of await dialog.locator('.topic-example .arabic').allTextContents())
     expect(text).not.toContain('\u0671');
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
 
@@ -298,16 +299,21 @@ test('an IndoPak font shows IndoPak text in topic examples and practice options'
   };
   const indoPak = (id: string) => fatihah.words.find((word) => word.id === id)!.arabicIndoPak;
   const options = page.locator('.practice-option[lang="ar"]');
-  await expect(options).toHaveText(['1:2:1', '1:5:2', '1:5:1'].map(indoPak));
+  await expect(options).toHaveCount(3);
+  // In any order: it is another one each time.
+  expect((await options.allTextContents()).sort()).toEqual(
+    ['1:2:1', '1:5:2', '1:5:1'].map(indoPak).sort(),
+  );
   for (const text of await options.allTextContents()) expect(text).not.toContain('\u0671');
-  await expectFamily(options.first(), byId('al-qalam-quran-majeed'));
+  await expectFamily(options.first().locator('.arabic'), byId('al-qalam-quran-majeed'));
+  await page.locator('.quiz-bar').getByRole('button').click();
 
   // An Uthmani font keeps the stored text in both places.
   await nav(page, 'Settings');
   await chooseFont(page, 'quran', defaults.quran);
   await nav(page, 'Practice Grammar');
-  // The open quiz is kept while switching tabs.
-  await expect(options.first()).toHaveText(/^\u0671/);
+  await page.locator('[data-practice="fatihah"]').click();
+  await expect(options.filter({ hasText: /^\u0671/ })).toHaveCount(1);
 });
 
 for (const width of [390, 1280]) {
@@ -326,3 +332,245 @@ for (const width of [390, 1280]) {
     }
   });
 }
+
+/** Family and size of the Urdu learning text in the word panel, topic dialog, topic list and quiz. */
+async function measureUrduText(page: Page) {
+  const seen = new Map<string, { family: string; size: number }>();
+  const measure = async (...selectors: string[]) => {
+    for (const selector of selectors)
+      seen.set(
+        selector,
+        await page
+          .locator(selector)
+          .first()
+          .evaluate((node) => {
+            const style = getComputedStyle(node);
+            return { family: style.fontFamily, size: parseFloat(style.fontSize) };
+          }),
+      );
+  };
+  await loadStudy(page);
+  await page.locator('[data-word-id="1:5:4"]').click();
+  await measure('.root-meaning .muted-note', '.baab-title', '.segment-explanation strong');
+  await measure('.segment-explanation span', '.dictionary-note', '.grammar-rule');
+  await page.locator('.grammar-rule').first().click();
+  await expect(page.locator('.topic-text p').first()).toBeVisible();
+  await measure('#topic-title', '.topic-summary-lead', '.topic-text p', '.topic-points li');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog.topic-dialog')).toHaveCount(0);
+  if (await page.locator('.word-sheet[open]').count()) await page.keyboard.press('Escape');
+  await nav(page, 'Practice Grammar');
+  await expect(page.locator('.topic-summary').first()).toBeVisible();
+  await measure('.topic-start strong', '.topic-summary');
+  await page.locator('[data-practice="genitive"]').click();
+  await page.locator('[data-answer]').first().click();
+  await page.getByRole('button', { name: 'Check answer', exact: true }).click();
+  await measure('.practice-prompt', '.practice-option[lang="ur"]', '.practice-feedback p');
+  return seen;
+}
+
+for (const width of [390, 1440]) {
+  test(`all Urdu learning text follows the chosen font and its size at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const lateef = byId('lateef');
+    const before = await measureUrduText(page);
+    await page.evaluate(([key, id]) => localStorage.setItem(key, id), [keys.urdu, lateef.id]);
+    const after = await measureUrduText(page);
+    for (const [selector, { family, size }] of after) {
+      expect(family, selector).toMatch(new RegExp(`^["']?${lateef.family}["']?,`));
+      expect(size / before.get(selector)!.size, selector).toBeCloseTo(lateef.scale, 2);
+    }
+  });
+}
+
+test('Urdu words never run together, whichever font is chosen', async ({ page }) => {
+  await loadStudy(page);
+  for (const font of fontsForRole('urdu')) {
+    await page.evaluate(([key, id]) => localStorage.setItem(key!, id!), [keys.urdu, font.id]);
+    await loadStudy(page);
+    // Jameel's own kerning pulls these pairs together across the space.
+    const gaps = await page
+      .locator('.ayah-translation')
+      .first()
+      .evaluate(async (paragraph) => {
+        const line = paragraph.appendChild(document.createElement('span'));
+        line.style.cssText = 'position:absolute;white-space:nowrap';
+        const width = async (text: string) => {
+          line.textContent = text;
+          await document.fonts.ready;
+          return line.getBoundingClientRect().width;
+        };
+        const size = parseFloat(getComputedStyle(line).fontSize);
+        const result: number[] = [];
+        for (const pair of ['سورت منتخب', 'درست نہیں', 'الیہ نہیں', 'وجہ سمجھیں']) {
+          const [first, second] = pair.split(' ');
+          result.push(
+            ((await width(pair)) - (await width(first!)) - (await width(second!))) / size,
+          );
+        }
+        return result;
+      });
+    for (const gap of gaps) expect(gap, font.id).toBeGreaterThan(0.1);
+  }
+});
+
+test('English subtitles keep their size, whichever Urdu font is chosen', async ({ page }) => {
+  await page.addInitScript(
+    ([key, id]) => {
+      localStorage.setItem('quran-grammar.ui-language', 'ur');
+      if (!localStorage.getItem(key!)) localStorage.setItem(key!, id!);
+    },
+    [keys.urdu, 'noto-nastaliq'],
+  );
+  for (const id of ['noto-nastaliq', 'jameel-noori-nastaleeq', 'noto-naskh']) {
+    await page.goto('/');
+    await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [keys.urdu, id]);
+    await page.reload();
+    await nav(page, 'گرامر کی مشق');
+    await expect(page.locator('.topic-item .topic-english').first()).toHaveCSS('font-size', '14px');
+  }
+});
+
+test('a pause sign that Al Qalam draws past its word has room inside the word card', async ({
+  page,
+}) => {
+  await page.addInitScript((key) => localStorage.setItem(key, 'al-qalam-quran-majeed'), keys.quran);
+  await loadStudy(page);
+  const room = (id: string) =>
+    page.locator(`[data-word-id="${id}"] .arabic`).evaluate((node) => {
+      const style = getComputedStyle(node);
+      return parseFloat(style.paddingInlineEnd) / parseFloat(style.fontSize);
+    });
+  // The last word of ayah 2 ends with a pause sign, its first word does not.
+  expect(await room('1:2:4')).toBeGreaterThan(0.4);
+  expect(await room('1:2:1')).toBe(0);
+});
+
+test('a pause sign at the end of a line stays in the column', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript((key) => {
+    localStorage.setItem(key, 'al-qalam-quran-majeed');
+    localStorage.setItem('quran-grammar.text-size', '{"quran":1.75,"translation":1}');
+    localStorage.setItem('quran-grammar.reading-layout', '{"grammar":false,"translation":true}');
+  }, keys.quran);
+  await page.goto('/#surah=2&ayah=2');
+  await expectFamily(page.locator('#ayah-2 .ayah-text'), byId('al-qalam-quran-majeed'));
+  // The ayahs of a long Surah are cut off at their edge.
+  const rooms = await page.locator('#ayah-2, #ayah-3, #ayah-5, #ayah-7').evaluateAll((ayahs) =>
+    ayahs.flatMap((ayah) =>
+      [...ayah.querySelectorAll('.plain-word')]
+        .filter((word) => /[\u0615\u06d6-\u06db]$/.test(word.textContent!))
+        .map((word) => {
+          const { fontSize, paddingInlineEnd } = getComputedStyle(word);
+          const edge = ayah.getBoundingClientRect().left;
+          return {
+            room: parseFloat(paddingInlineEnd) / parseFloat(fontSize),
+            inside: word.getBoundingClientRect().left >= edge,
+          };
+        }),
+    ),
+  );
+  expect(rooms).toHaveLength(5);
+  for (const { room, inside } of rooms) {
+    expect(room).toBeGreaterThan(0.4);
+    expect(inside).toBe(true);
+  }
+});
+
+test('a chosen font stays on screen in the next visit', async ({ page }) => {
+  await page.addInitScript((key) => localStorage.setItem(key, 'scheherazade-new'), keys.quran);
+  await loadStudy(page);
+  // After half a second a font that has not arrived counts as late, and the default one is shown.
+  await page.waitForTimeout(900);
+  await expectFamily(page.locator('.quran-word .arabic').first(), byId('scheherazade-new'));
+});
+
+test('the word page shows Urdu remarks as Urdu, and headwords without a number', async ({
+  page,
+}) => {
+  await page.goto('/#word=2%3A111%3A14');
+  const present = page.locator('.verb-paradigm .present dd');
+  await expect(present).toHaveText('مضارع مستعمل نہیں (فعلِ جامد)');
+  await expectFamily(present, defaults.urdu);
+  await expectFamily(page.locator('.verb-paradigm .past dd'), defaults.quran);
+  await page.goto('/#word=2%3A43%3A6');
+  await expect(page.locator('.word-detail .lemma')).toHaveText('مَع');
+});
+
+test('the number in an ayah ring keeps one face, whichever Quran font is chosen', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'quran-grammar.reading-layout',
+      JSON.stringify({ grammar: false, translation: false }),
+    ),
+  );
+  for (const font of fontsForRole('quran')) {
+    await page.goto('/');
+    await page.evaluate(([key, id]) => localStorage.setItem(key, id), [keys.quran, font.id]);
+    await page.reload();
+    await expectFamily(page.locator('.mushaf-text'), font);
+    await expect(page.locator('.ayah-end').first()).toHaveCSS('font-family', /^["']?Naskh/);
+  }
+});
+
+test('the Nastaliq fonts draw every Urdu text whole: «کیا» and quoted Quranic words', async ({
+  page,
+}) => {
+  // Every screen with Urdu content, as text nodes of an element outside the Quranic text.
+  const urduTexts = () =>
+    page.evaluate(() => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const texts: string[] = [];
+      while (walker.nextNode()) {
+        const element = walker.currentNode.parentElement!;
+        if (
+          element.checkVisibility() &&
+          element.closest('[lang="ur"]') &&
+          !element.closest('.arabic')
+        )
+          texts.push(walker.currentNode.nodeValue!);
+      }
+      return texts;
+    });
+  const jameel = byId('jameel-noori-nastaleeq');
+  await page.addInitScript(([key, id]) => localStorage.setItem(key!, id!), [keys.urdu, jameel.id]);
+  // This note has «کیا» and «خَالِصَةٌۭ», whose last sign the font does not have.
+  await page.goto('/#word=6%3A139%3A9');
+  await expect(page.locator('.dictionary-note')).toContainText('خَالِصَةٌ', { timeout: 20_000 });
+  const seen: string[] = await urduTexts();
+  await page.locator('.grammar-rule').first().click();
+  await expect(page.locator('.topic-text p').first()).toBeVisible();
+  seen.push(...(await urduTexts()));
+  await page.keyboard.press('Escape');
+  await nav(page, 'Practice Grammar');
+  await expect(page.locator('.topic-summary').first()).toBeVisible();
+  seen.push(...(await urduTexts()));
+  await page.locator('[data-practice="genitive"]').click();
+  for (let question = 0; question < 3; question += 1) {
+    await page.locator('[data-answer]').first().click();
+    await page.getByRole('button', { name: 'Check answer', exact: true }).click();
+    await expect(page.locator('.practice-feedback p')).toBeVisible();
+    seen.push(...(await urduTexts()));
+    await page.getByRole('button', { name: 'Next question', exact: true }).click();
+  }
+  // The font's ready-made «کیا» is blank on Apple devices; a joiner in it makes the font join letters.
+  // (Not in «نیکیاں», where the letter before is joined to it: that shape is another one.)
+  const unjoined = String.raw`(?:^|[^\p{L}\p{M}]|[ءآأؤإاٱدڈذرڑزژوۓے])\p{M}*`;
+  const having = (word: string) =>
+    seen.filter((text) => new RegExp(unjoined + word, 'u').test(text));
+  expect(having('کی\u200dا').length).toBeGreaterThan(3);
+  expect(having('کیا')).toEqual([]);
+  // The Quranic text itself is never changed.
+  await page.locator('.quiz-bar').getByRole('button').click();
+  await nav(page, 'Study');
+  const { words } = (await (await page.request.get('/api/v1/surahs/6')).json()) as {
+    words: { arabic: string }[];
+  };
+  expect((await page.locator('.quran-word .arabic').allTextContents()).slice(0, 200)).toEqual(
+    words.slice(0, 200).map((word) => word.arabic),
+  );
+});

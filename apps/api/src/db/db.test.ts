@@ -16,7 +16,12 @@ import {
 import { readSqlite, writeSqlite, openSqliteRepository } from './sqlite';
 import { buildPostgresSql, literal } from './postgres';
 import { contentSha256, contentVersion } from './version';
-import { checkPostgresContent, createPostgresRepository, type Queryable } from '../postgres-repository';
+import {
+  checkPostgresContent,
+  createPostgresRepository,
+  withBundledFallback,
+  type Queryable,
+} from '../postgres-repository';
 import { postgresRoleSql } from './role';
 
 const grammar = getGrammarContent();
@@ -173,6 +178,73 @@ test('Postgres repository maps quran_grammar rows to the same values and caches 
   await assert.rejects(checkPostgresContent(old), /schema version 1/);
   const v2 = { query: async () => ({ rows: [{ database_schema_version: 2 }] }) };
   await assert.rejects(checkPostgresContent(v2), /schema version 2/);
+});
+
+test('when Postgres stops answering, reads switch to the bundled content once', async () => {
+  const pool = fakePostgres(file);
+  let down = false;
+  let slow: Promise<void> | undefined;
+  const flaky: Queryable = {
+    async query(sql, params) {
+      if (down) throw new Error('connect ECONNREFUSED');
+      await slow;
+      return pool.query(sql, params);
+    },
+  };
+  let lessons = false;
+  let loads = 0;
+  const switches: unknown[] = [];
+  const repository = withBundledFallback(
+    (signal) => createPostgresRepository(flaky, signal),
+    async () => {
+      loads += 1;
+      if (!lessons) throw new Error('Lesson data not found');
+      return bundled;
+    },
+    (error) => switches.push(error),
+  );
+  try {
+    assert.deepEqual(await repository.getStudy(112), await bundled.getStudy(112));
+    // Nothing to fall back to: the read fails, and Postgres is used again as soon as it is back.
+    down = true;
+    await assert.rejects(repository.getStudy(113), /ECONNREFUSED/);
+    down = false;
+    assert.deepEqual(await repository.getStudy(113), await bundled.getStudy(113));
+    assert.deepEqual([loads, switches.length], [1, 0]);
+
+    // A read that is still under way ends first, with the query it is at: it holds the old copy in
+    // memory, and the readers wait for it.
+    lessons = true;
+    let release = () => {};
+    slow = new Promise((resolve) => (release = resolve));
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 30));
+    const running = repository.getStudy(1);
+    await pause();
+    down = true;
+    const failing = [repository.getStudy(114), repository.listTopics(), repository.getStudy(999)];
+    await pause();
+    assert.equal(loads, 1, 'the bundled lessons are not loaded beside the old copy');
+    const asked = pool.queries.length;
+    release();
+    const answers = await Promise.all([running, ...failing]);
+    assert.deepEqual(answers, [
+      await bundled.getStudy(1),
+      await bundled.getStudy(114),
+      await bundled.listTopics(),
+      null,
+    ]);
+    assert.deepEqual([loads, switches.length], [2, 1]);
+    assert.ok(pool.queries.length <= asked + 1, 'the rest of its queries are not made');
+    assert.match(String(switches[0]), /ECONNREFUSED/);
+
+    // From then on Postgres is not asked again, also when it is back.
+    down = false;
+    const before = pool.queries.length;
+    await assertSameAsBundled('After the switch', repository);
+    assert.equal(pool.queries.length, before);
+  } finally {
+    pool.close();
+  }
 });
 
 test('Postgres load script is one transaction with escaped literals in a private schema', () => {

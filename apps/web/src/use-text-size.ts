@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect } from 'react';
 import {
   parseTextSizes,
   resolveTextSize,
@@ -6,8 +6,7 @@ import {
   type TextSizeRole,
   type TextSizes,
 } from '@quran-grammar/core';
-
-const preferenceKey = 'quran-grammar.text-size';
+import { useSetting } from './use-setting';
 
 /**
  * Custom properties for the reader's text sizes (Settings → Text size), applied on the document
@@ -25,18 +24,13 @@ export function textSizeVariables(sizes: TextSizes): Record<string, string> {
   };
 }
 
-function readSizes(): TextSizes {
-  try {
-    return parseTextSizes(localStorage.getItem(preferenceKey));
-  } catch {
-    return parseTextSizes(null);
-  }
-}
-
-/** Quran and translation text sizes from Settings, persisted locally like the interface language. */
+/** Quran and translation text sizes (Settings → Text size). */
 export function useTextSize() {
-  const [sizes, setSizes] = useState<TextSizes>(readSizes);
-  const [saveError, setSaveError] = useState(false);
+  const {
+    value: sizes,
+    change,
+    saveError,
+  } = useSetting('quran-grammar.text-size', parseTextSizes, serializeTextSizes);
 
   // Layout effect: the sizes are in place before the first paint (no reflow after load).
   useLayoutEffect(() => {
@@ -46,19 +40,11 @@ export function useTextSize() {
     }
   }, [sizes]);
 
-  const changeTextSize = (change: Partial<Record<TextSizeRole, number>>) => {
-    const next = {
-      quran: resolveTextSize(change.quran ?? sizes.quran),
-      translation: resolveTextSize(change.translation ?? sizes.translation),
-    };
-    setSizes(next);
-    try {
-      localStorage.setItem(preferenceKey, serializeTextSizes(next));
-      setSaveError(false);
-    } catch {
-      setSaveError(true);
-    }
-  };
+  const changeTextSize = (next: Partial<Record<TextSizeRole, number>>) =>
+    change({
+      quran: resolveTextSize(next.quran ?? sizes.quran),
+      translation: resolveTextSize(next.translation ?? sizes.translation),
+    });
 
   return { textSizes: sizes, changeTextSize, saveError };
 }

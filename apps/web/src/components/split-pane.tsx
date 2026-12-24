@@ -3,12 +3,17 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
 } from 'react';
-import { clampSplit, roundSplit, splitLimits, useSplitWidth } from '../use-split-width';
+import {
+  clampSplit,
+  roundSplit,
+  splitColumns,
+  splitLimits,
+  useSplitWidth,
+} from '../use-split-width';
 
 interface SplitPaneProps {
   className: string;
@@ -21,9 +26,9 @@ interface SplitPaneProps {
   labelLang: string;
   /** Id of the word-study panel that the splitter sizes. */
   controls: string;
-  /** The Quran reading column (grid track `1fr`). */
+  /** The Quran reading column. */
   reading: ReactNode;
-  /** The word-study panel (grid track `--detail-width`, at the container's inline end). */
+  /** The word-study panel, at the container's inline end. */
   detail: ReactNode;
 }
 
@@ -66,6 +71,7 @@ export function SplitPane({
   const { split, changeSplit } = useSplitWidth();
   const container = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLDivElement>(null);
+  const grip = useRef<HTMLSpanElement>(null);
   const drag = useRef<Drag | null>(null);
   const [metrics, setMetrics] = useState({ available: 0, detail: 0 });
 
@@ -116,9 +122,8 @@ export function SplitPane({
   const preview = (fraction: number) => {
     const node = container.current;
     if (!node) return;
-    node.style.setProperty('--split-fraction', String(fraction));
-    node.setAttribute('data-split', '');
-    handle.current?.setAttribute('aria-valuenow', String(percent(fraction)));
+    node.style.gridTemplateColumns = splitColumns(fraction);
+    grip.current?.setAttribute('aria-valuenow', String(percent(fraction)));
   };
 
   const applyDrag = () => {
@@ -143,7 +148,6 @@ export function SplitPane({
       applyDrag();
     }
     drag.current = null;
-    document.documentElement.classList.remove('split-dragging');
     handle.current?.removeAttribute('data-dragging');
     if (handle.current?.hasPointerCapture(state.pointerId))
       handle.current.releasePointerCapture(state.pointerId);
@@ -154,8 +158,9 @@ export function SplitPane({
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     const box = geometry();
     if (!box || box.available <= 0 || drag.current) return;
-    // No preventDefault: the mouse default still focuses the splitter (without a focus ring);
-    // text selection is suppressed by `user-select: none` while dragging.
+    // The arrow keys can go on from here. (Text selection is suppressed by `user-select: none`.)
+    event.preventDefault();
+    grip.current?.focus({ preventScroll: true });
     const target = event.currentTarget;
     target.setPointerCapture(event.pointerId);
     const bar = target.getBoundingClientRect();
@@ -168,7 +173,6 @@ export function SplitPane({
       fraction: null,
     };
     target.setAttribute('data-dragging', '');
-    document.documentElement.classList.add('split-dragging');
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -178,7 +182,7 @@ export function SplitPane({
     if (!state.frame) state.frame = requestAnimationFrame(applyDrag);
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const box = geometry();
     if (!box || box.available <= 0) return;
@@ -196,41 +200,42 @@ export function SplitPane({
     changeSplit(next === null ? null : clampSplit(next, box.available));
   };
 
-  const style =
-    enabled && split !== null ? ({ '--split-fraction': split } as CSSProperties) : undefined;
-
   return (
     <div
       ref={container}
       className={className}
       dir={dir}
       lang={lang}
-      style={style}
-      data-split={enabled && split !== null ? '' : undefined}
+      style={enabled && split !== null ? { gridTemplateColumns: splitColumns(split) } : undefined}
     >
       {reading}
       {enabled && (
         <div
           ref={handle}
           className="split-handle"
-          role="separator"
-          tabIndex={0}
-          lang={labelLang}
-          aria-label={label}
-          aria-orientation="vertical"
-          aria-controls={controls}
-          aria-valuemin={percent(min)}
-          aria-valuemax={percent(max)}
-          aria-valuenow={percent(current)}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
           onLostPointerCapture={endDrag}
-          onKeyDown={onKeyDown}
           onDoubleClick={() => changeSplit(null)}
         >
-          <span className="split-grip" aria-hidden="true" />
+          {/* It is always on the screen. With the focus on the whole divider, which is as long as
+              the text, the page would scroll. */}
+          <span
+            ref={grip}
+            className="split-grip"
+            role="separator"
+            tabIndex={0}
+            lang={labelLang}
+            aria-label={label}
+            aria-orientation="vertical"
+            aria-controls={controls}
+            aria-valuemin={percent(min)}
+            aria-valuemax={percent(max)}
+            aria-valuenow={percent(current)}
+            onKeyDown={onKeyDown}
+          />
         </div>
       )}
       {detail}

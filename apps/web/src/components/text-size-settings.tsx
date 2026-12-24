@@ -1,11 +1,11 @@
-import { Minus, Plus, RotateCcw } from 'lucide-react';
+import { Minus, Plus } from 'lucide-react';
 import {
   canStepTextSize,
   defaultTextSize,
-  formatCount,
+  formatPercent,
   getUiStrings,
-  quranText,
-  spaceQuranText,
+  previewAyah,
+  quranSample,
   stepTextSize,
   textSizePercent,
   translationText,
@@ -15,13 +15,15 @@ import {
   type TextSizes,
   type UiLanguage,
 } from '@quran-grammar/core';
+import { useUrduText } from '../urdu-text';
+import { SettingsCard } from './settings-card';
 
-/** Words of the first ayah shown in the preview; longer ayahs end with an ellipsis. */
+/** Words of the ayah shown in the preview. */
 const previewWords = 12;
 
 interface Props {
   language: UiLanguage;
-  /** The loaded chapter; its first ayah is the preview (absent while loading). */
+  /** The loaded chapter; one of its ayahs is the preview (absent while loading). */
   study: StudyData | null;
   quranFont: ReadingFont;
   translationId: string;
@@ -32,7 +34,7 @@ interface Props {
 
 /**
  * Settings card: − / + steps for the Quran text and the ayah translation (see core text-size.ts),
- * a reset, and a live preview of the chapter's first ayah in the selected font and translation.
+ * a reset, and a live preview of an ayah of the chapter in the selected font and translation.
  * The preview is sized by the same CSS variables as the study text (use-text-size.ts).
  */
 export function TextSizeSettings({
@@ -45,29 +47,17 @@ export function TextSizeSettings({
   saveError,
 }: Props) {
   const ui = getUiStrings(language);
-  const firstAyah = study?.ayahs[0];
-  const ayahWords = firstAyah ? study.words.filter((word) => word.ayah === firstAyah.number) : [];
-  const arabic = ayahWords.length
-    ? spaceQuranText(
-        ayahWords
-          .slice(0, previewWords)
-          .map((word) => quranText(word, quranFont))
-          .join(' '),
-        quranFont,
-      ) + (ayahWords.length > previewWords ? ' …' : '')
-    : '';
-  const translation = translationText(firstAyah?.translations, translationId);
-  const percent = (size: number) =>
-    `${formatCount(textSizePercent(size), language)}${language === 'ur' ? '٪' : '%'}`;
+  const urdu = useUrduText();
+  const preview = previewAyah(study);
+  const arabic = quranSample(preview?.words ?? [], quranFont, previewWords);
+  const translation = translationText(preview?.ayah.translations, translationId);
   const rows: { role: TextSizeRole; label: string }[] = [
     { role: 'quran', label: ui.quranTextSize },
     { role: 'translation', label: ui.translationTextSize },
   ];
-  const isDefault = sizes.quran === defaultTextSize && sizes.translation === defaultTextSize;
   return (
-    <div className="settings-card text-size-settings">
-      <h2 id="text-size-title">{ui.textSize}</h2>
-      <p>{ui.textSizeHelp}</p>
+    <SettingsCard id="text-size" title={ui.textSize} language={language} saveError={saveError}>
+      <p className="settings-help">{ui.textSizeHelp}</p>
       <div className="text-size-rows" role="group" aria-labelledby="text-size-title">
         {rows.map(({ role, label }) => {
           const size = sizes[role];
@@ -82,10 +72,11 @@ export function TextSizeSettings({
                   type="button"
                   data-step="smaller"
                   aria-label={`${ui.smaller}: ${label}`}
-                  disabled={!canStepTextSize(size, -1)}
+                  // Not `disabled`, which would take the focus from the button at the last step.
+                  aria-disabled={!canStepTextSize(size, -1)}
                   onClick={() => onChange({ [role]: stepTextSize(size, -1) })}
                 >
-                  <Minus size={18} aria-hidden="true" />
+                  <Minus size={20} aria-hidden="true" />
                 </button>
                 <output
                   className="text-size-value"
@@ -93,50 +84,42 @@ export function TextSizeSettings({
                   aria-labelledby={`${id}-label ${id}-value`}
                   aria-live="polite"
                 >
-                  {percent(size)}
+                  {formatPercent(textSizePercent(size), language)}
                 </output>
                 <button
                   type="button"
                   data-step="larger"
                   aria-label={`${ui.larger}: ${label}`}
-                  disabled={!canStepTextSize(size, 1)}
+                  aria-disabled={!canStepTextSize(size, 1)}
                   onClick={() => onChange({ [role]: stepTextSize(size, 1) })}
                 >
-                  <Plus size={18} aria-hidden="true" />
+                  <Plus size={20} aria-hidden="true" />
                 </button>
               </div>
             </div>
           );
         })}
       </div>
-      {(arabic || translation) && (
+      {preview && (
         <div className="text-size-preview" aria-label={ui.fontPreview} role="group">
-          {arabic && (
-            <p className="text-size-preview-arabic arabic" lang="ar" dir="rtl">
-              {arabic}
-            </p>
-          )}
+          <p className="text-size-preview-arabic arabic" lang="ar" translate="no" dir="rtl">
+            {arabic}
+          </p>
           {translation && (
             <p className="text-size-preview-translation" lang="ur" dir="rtl">
-              {translation}
+              {urdu(translation)}
             </p>
           )}
         </div>
       )}
       <button
         type="button"
-        className="text-size-reset"
-        disabled={isDefault}
+        className="action quiet"
+        aria-disabled={sizes.quran === defaultTextSize && sizes.translation === defaultTextSize}
         onClick={() => onChange({ quran: defaultTextSize, translation: defaultTextSize })}
       >
-        <RotateCcw size={16} aria-hidden="true" />
-        <span>{ui.resetTextSize}</span>
+        {ui.resetTextSize}
       </button>
-      {saveError && (
-        <p className="settings-error" role="alert">
-          {ui.preferenceError}
-        </p>
-      )}
-    </div>
+    </SettingsCard>
   );
 }

@@ -1,16 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpenText,
-  Check,
-  CircleHelp,
-  RotateCcw,
-  Search,
-  Sparkles,
-  Sprout,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react';
 import {
   formatCount,
   getSurahTitle,
@@ -19,35 +8,65 @@ import {
   normalizeText,
   practiceOptionText,
   searchTopics,
+  shownOptions,
   type GrammarTopicSummary,
   type PracticeQuestion,
   type ReadingFont,
   type UiLanguage,
 } from '@quran-grammar/core';
+import { MarkedAyah } from './marked-ayah';
+import { prefersSearchFocus } from './picker-dialog';
+import { SearchField } from './search-field';
 import { ReviewedBadge, ReviewProgress, type TopicReviews } from './topic-review';
+import { calmScroll } from '../hold-in-place';
+import type { LoadError } from '../load-resource';
+import { ignoreSecondTap } from '../reader-input';
+import { useUrduText } from '../urdu-text';
 import { usePractice, useTopics, type PracticeFilter } from '../use-api';
+import { usePageTitle } from '../use-page-title';
+
+/** Language and direction of interface text, for the elements inside Urdu or Arabic content. */
+export const interfaceText = (language: UiLanguage) =>
+  ({ lang: language, dir: language === 'ur' ? 'rtl' : 'ltr' }) as const;
 
 /**
- * The Back button at the top of a quiz: arrow + label in the interface language. It runs the same
- * step back as the browser's Back button (App → practice-history.ts).
+ * The Back button of what lies above another screen (a quiz, a topic, an example's word): arrow +
+ * label in the interface language. It runs the same step back as the browser's Back button (App →
+ * practice-history.ts).
  */
 export function BackButton({ language, onBack }: { language: UiLanguage; onBack: () => void }) {
-  const ui = getUiStrings(language);
+  const Arrow = language === 'ur' ? ArrowRight : ArrowLeft;
   return (
-    <button
-      type="button"
-      className="back-button ui"
-      lang={language}
-      dir={language === 'ur' ? 'rtl' : 'ltr'}
-      onClick={onBack}
-    >
-      {language === 'ur' ? (
-        <ArrowRight size={20} aria-hidden="true" />
-      ) : (
-        <ArrowLeft size={20} aria-hidden="true" />
-      )}
-      {ui.back}
+    <button type="button" className="back-button ui" {...interfaceText(language)} onClick={onBack}>
+      <Arrow size={20} aria-hidden="true" />
+      <span>{getUiStrings(language).back}</span>
     </button>
+  );
+}
+
+/** Two or three answers stand side by side unless one of them would fill more than two lines. */
+const isLong = ({ text }: { text: string }) => text.length > 24;
+
+/** The ayah of a question about one of its words. */
+function QuestionAyah({
+  question: { ayah, wordId },
+  language,
+  quranFont,
+}: {
+  question: PracticeQuestion;
+  language: UiLanguage;
+  quranFont: ReadingFont;
+}) {
+  if (!ayah || !wordId) return null;
+  const ui = getUiStrings(language);
+  const [surah, number] = wordId.split(':').map(Number);
+  return (
+    <figure className="practice-ayah">
+      <MarkedAyah texts={ayah} wordId={wordId} quranFont={quranFont} />
+      <figcaption {...interfaceText(language)}>
+        {`${getSurahTitle(surah!, language)}${ui.separator}${ui.ayah} ${formatCount(number!, language)}`}
+      </figcaption>
+    </figure>
   );
 }
 
@@ -55,24 +74,41 @@ export function BackButton({ language, onBack }: { language: UiLanguage; onBack:
 export function QuizRunner({
   questions,
   language,
+  name,
   title,
   subtitle,
   onBack,
+  onWord,
   quranFont,
 }: {
   questions: readonly PracticeQuestion[];
   language: UiLanguage;
   /** Selected Quran font: IndoPak fonts show Quranic word options in IndoPak text. */
   quranFont: ReadingFont;
-  title: string;
-  subtitle?: { text: string; lang: 'en' | 'ur' };
-  onBack?: () => void;
+  /** Name of the quiz in the interface language, for screen readers. */
+  name: string;
+  title: { text: string; lang: UiLanguage };
+  subtitle?: { text: string; lang: UiLanguage };
+  onBack: () => void;
+  /** Opens the word a question is about; the quiz waits. */
+  onWord: (id: string) => void;
 }) {
   const ui = getUiStrings(language);
-  const direction = language === 'ur' ? 'rtl' : 'ltr';
+  const urdu = useUrduText();
+  const count = (value: number) => formatCount(value, language);
   const heading = useRef<HTMLHeadingElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
-  const focusHeading = () => requestAnimationFrame(() => heading.current?.focus());
+  const actions = useRef<HTMLDivElement>(null);
+  const options = useRef<HTMLDivElement>(null);
+  // As on the phones, the next step comes into view: the button after choosing, the explanation
+  // after checking. A new question starts at the top. A double tap must not press what comes under
+  // the finger then.
+  const startAtTop = () => {
+    ignoreSecondTap();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    requestAnimationFrame(() => heading.current?.focus());
+  };
+  const [round, setRound] = useState(Math.random);
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
@@ -81,22 +117,50 @@ export function QuizRunner({
   const total = questions.length;
   const question = questions[Math.min(index, total - 1)]!;
   const correct = choice !== null && gradePracticeAnswer(question, choice) === true;
+  const answered = complete ? total : index + (checked ? 1 : 0);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, []);
+  usePageTitle(name, language);
   const restart = () => {
+    setRound(Math.random());
     setIndex(0);
     setChoice(null);
     setChecked(false);
     setScore(0);
     setComplete(false);
-    focusHeading();
+    startAtTop();
+  };
+  const choose = (id: string) => {
+    ignoreSecondTap();
+    setChoice(id);
+    actions.current?.scrollIntoView({ block: 'nearest', behavior: calmScroll() });
   };
   const check = () => {
     if (!choice || checked) return;
+    ignoreSecondTap();
     setChecked(true);
     if (correct) setScore((value) => value + 1);
-    requestAnimationFrame(() => feedback.current?.focus());
+    requestAnimationFrame(() => {
+      feedback.current?.focus({ preventScroll: true });
+      showExplanation();
+    });
+  };
+  /**
+   * The buttons under the explanation come into view, but the right answer above it stays there. On
+   * a screen that is too small for both, at least the explanation begins on it.
+   */
+  const showExplanation = () => {
+    const edge = (element: Element | null | undefined) => element!.getBoundingClientRect();
+    const room = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+    const top = edge(document.querySelector('.quiz-bar')).bottom + 8;
+    const bottom = window.innerHeight - room;
+    const down = Math.min(
+      edge(actions.current).bottom - bottom,
+      edge(options.current?.querySelector('.correct')).top - top,
+    );
+    const least = edge(feedback.current).top + 96 - bottom;
+    window.scrollBy({ top: Math.max(down, least, 0), behavior: 'instant' });
   };
   const next = () => {
     if (index === total - 1) setComplete(true);
@@ -105,160 +169,185 @@ export function QuizRunner({
       setChoice(null);
       setChecked(false);
     }
-    focusHeading();
+    startAtTop();
   };
   return (
-    <section className="practice-card ui" dir={direction} lang={language} aria-label={title}>
-      {onBack && <BackButton language={language} onBack={onBack} />}
-      <header className="practice-header">
-        <span className="practice-mark">
-          <Sparkles size={21} />
-        </span>
-        <div className="practice-title">
-          <h2>{title}</h2>
-          {subtitle && (
-            <small lang={subtitle.lang} dir={subtitle.lang === 'ur' ? 'rtl' : 'ltr'}>
-              {subtitle.text}
-            </small>
-          )}
-        </div>
-        <span className="practice-count">
-          {complete ? (
-            <Check size={18} />
-          ) : (
-            `${formatCount(index + 1, language)} / ${formatCount(total, language)}`
-          )}
-        </span>
-      </header>
-      <div
-        className="practice-progress"
-        role="progressbar"
-        aria-label={ui.practice}
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={complete ? total : index}
-      >
-        <span style={{ width: `${(complete ? 1 : index / total) * 100}%` }} />
-      </div>
-      {complete ? (
-        <div className="practice-complete" role="status">
-          <span className="completion-mark">
-            <Sprout size={34} />
-          </span>
-          <h3 ref={heading} tabIndex={-1}>
-            {ui.practiceComplete}
-          </h3>
-          <p>
-            {ui.practiceScore}: {formatCount(score, language)} / {formatCount(total, language)}
+    <section className="practice-card ui" {...interfaceText(language)} aria-label={name}>
+      <div className="quiz">
+        <header className="practice-header">
+          <Sparkles size={22} className="spark" aria-hidden="true" />
+          <div className="practice-title">
+            <h2 {...interfaceText(title.lang)}>{urdu(title.text)}</h2>
+            {subtitle && <p lang={subtitle.lang}>{subtitle.text}</p>}
+          </div>
+        </header>
+        {!complete && (
+          <p className="practice-count">
+            {`${ui.question} ${count(index + 1)} ${ui.of} ${count(total)}`}
           </p>
-          <div className="practice-complete-actions">
-            <button type="button" className="primary-button" onClick={restart}>
-              <RotateCcw size={17} />
-              {ui.restartPractice}
-            </button>
-            {onBack && (
-              <button type="button" className="secondary-button" onClick={onBack}>
+        )}
+        <div
+          className="practice-progress"
+          role="progressbar"
+          aria-label={ui.practice}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={answered}
+        >
+          {questions.map((item, itemIndex) => (
+            <span key={item.id} className={itemIndex < answered ? 'done' : undefined} />
+          ))}
+        </div>
+        {complete ? (
+          <div className="practice-complete" role="status">
+            <h3 ref={heading} tabIndex={-1}>
+              {ui.practiceComplete}
+            </h3>
+            <p>{`${ui.practiceScore}: ${count(score)} / ${count(total)}`}</p>
+            <div className="practice-complete-actions">
+              <button type="button" className="action" onClick={restart}>
+                {ui.restartPractice}
+              </button>
+              <button type="button" className="action quiet" onClick={onBack}>
                 {ui.back}
               </button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <>
-          <h3 ref={heading} tabIndex={-1} className="practice-prompt" lang="ur" dir="rtl">
-            {question.promptUrdu}
-          </h3>
-          <div
-            className={`practice-options ${question.options.length === 4 ? 'four' : ''}`}
-            role="group"
-            aria-label={ui.chooseAnswer}
-          >
-            {question.options.map((option) => (
-              <button
-                type="button"
-                key={`${question.id}-${option.id}`}
-                disabled={checked}
-                data-answer={option.id}
-                aria-pressed={choice === option.id}
-                lang={option.language}
-                dir="rtl"
-                className={`practice-option ${choice === option.id ? 'selected' : ''} ${checked && option.id === question.correctOptionId ? 'correct' : ''} ${checked && choice === option.id && option.id !== question.correctOptionId ? 'incorrect' : ''}`}
-                onClick={() => setChoice(option.id)}
-              >
-                <span>{practiceOptionText(option, quranFont)}</span>
-                {checked && option.id === question.correctOptionId && (
-                  <Check size={18} aria-hidden="true" />
-                )}
-                {checked && choice === option.id && option.id !== question.correctOptionId && (
-                  <X size={18} aria-hidden="true" />
-                )}
-              </button>
-            ))}
-          </div>
-          {checked && (
-            <div
-              ref={feedback}
-              tabIndex={-1}
-              className={`practice-feedback ${correct ? 'correct' : 'retry'}`}
-              role="status"
-            >
-              <strong>
-                {correct ? <Check size={19} /> : <CircleHelp size={19} />}
-                {correct ? ui.correctAnswer : ui.tryAgainAnswer}
-              </strong>
-              <p lang="ur" dir="rtl">
-                {question.explanationUrdu}
-              </p>
             </div>
-          )}
-          <div className="practice-actions">
-            {!checked ? (
-              <button type="button" className="primary-button" disabled={!choice} onClick={check}>
-                {ui.checkAnswer}
-              </button>
-            ) : (
-              <button type="button" className="primary-button" onClick={next}>
-                {index === total - 1 ? ui.practiceComplete : ui.nextQuestion}
-                <ArrowRight size={17} />
-              </button>
-            )}
           </div>
-        </>
-      )}
+        ) : (
+          <>
+            <h3 ref={heading} tabIndex={-1} className="practice-prompt" lang="ur" dir="rtl">
+              {urdu(question.promptUrdu)}
+            </h3>
+            <QuestionAyah question={question} language={language} quranFont={quranFont} />
+            <div
+              ref={options}
+              className={`practice-options ${question.options.length === 4 ? 'four' : question.options.some(isLong) ? 'long' : ''}`}
+              role="group"
+              aria-label={ui.chooseAnswer}
+            >
+              {shownOptions(question, round).map((option) => {
+                const chosen = choice === option.id;
+                const right = checked && option.id === question.correctOptionId;
+                const wrong = checked && chosen && !right;
+                return (
+                  <button
+                    type="button"
+                    key={`${question.id}-${option.id}`}
+                    disabled={checked}
+                    data-answer={option.id}
+                    aria-pressed={chosen}
+                    lang={option.language}
+                    dir="rtl"
+                    className={[
+                      'practice-option',
+                      chosen && 'selected',
+                      right && 'correct',
+                      wrong && 'incorrect',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onClick={() => choose(option.id)}
+                  >
+                    {option.language === 'ar' ? (
+                      <span className="arabic" translate="no">
+                        {practiceOptionText(option, quranFont)}
+                      </span>
+                    ) : (
+                      <span>{urdu(option.text)}</span>
+                    )}
+                    {right && <Check size={22} aria-hidden="true" />}
+                    {wrong && <X size={22} aria-hidden="true" />}
+                    {(right || wrong) && (
+                      <span className="sr-only" lang={language}>
+                        {`، ${right ? ui.correctOption : ui.incorrectOption}`}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            {checked && (
+              <div
+                ref={feedback}
+                tabIndex={-1}
+                className={`practice-feedback ${correct ? 'correct' : 'retry'}`}
+                role="status"
+              >
+                <strong>{correct ? ui.correctAnswer : ui.tryAgainAnswer}</strong>
+                <p lang="ur" dir="rtl">
+                  {urdu(question.explanationUrdu)}
+                </p>
+              </div>
+            )}
+            <div className="practice-actions" ref={actions}>
+              {!checked ? (
+                <button type="button" className="action" disabled={!choice} onClick={check}>
+                  {ui.checkAnswer}
+                </button>
+              ) : (
+                <>
+                  <button type="button" className="action" onClick={next}>
+                    {index === total - 1 ? ui.seeResult : ui.nextQuestion}
+                  </button>
+                  {question.wordId && (
+                    <button
+                      type="button"
+                      className="action quiet"
+                      onClick={() => onWord(question.wordId!)}
+                    >
+                      {ui.wordStudy}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </div>
     </section>
   );
 }
 
-/** Loading / failure placeholder shared by the practice view and topic dialog. */
+/** "Try again". It disappears while loading, so the focus moves to the page before it is lost. */
+function RetryButton({ language, onRetry }: { language: UiLanguage; onRetry: () => void }) {
+  return (
+    <button
+      type="button"
+      className="action"
+      onClick={() => {
+        document.getElementById('main')?.focus({ preventScroll: true });
+        onRetry();
+      }}
+    >
+      {getUiStrings(language).retry}
+    </button>
+  );
+}
+
+/** What every page shows while its content loads, and when it could not be loaded. */
 export function LoadState({
   language,
   error,
   onRetry,
 }: {
   language: UiLanguage;
-  error: boolean;
+  error: LoadError | null;
   onRetry: () => void;
 }) {
   const ui = getUiStrings(language);
+  const urdu = useUrduText();
   return (
-    <div
-      className="load-state ui"
-      lang={language}
-      dir={language === 'ur' ? 'rtl' : 'ltr'}
-      role="status"
-      aria-live="polite"
-    >
+    <div className="load-state ui" {...interfaceText(language)} role="status" aria-live="polite">
       {error ? (
         <>
-          <h2>{ui.loadFailed}</h2>
-          <button type="button" className="primary-button" onClick={onRetry}>
-            {ui.retry}
-          </button>
+          <h2>{urdu(ui.loadError)}</h2>
+          <p>{urdu(error === 'server' ? ui.serverHint : ui.connectionHint)}</p>
+          <RetryButton language={language} onRetry={onRetry} />
         </>
       ) : (
         <>
           <div className="loading-line" />
-          <h2>{ui.loading}</h2>
+          <h2>{urdu(ui.loading)}</h2>
         </>
       )}
     </div>
@@ -271,44 +360,39 @@ function PracticeQuiz({
   language,
   quranFont,
   onBack,
+  onWord,
 }: {
   filter: PracticeFilter;
   topic: GrammarTopicSummary | undefined;
   language: UiLanguage;
   quranFont: ReadingFont;
   onBack: () => void;
+  onWord: (id: string) => void;
 }) {
   const ui = getUiStrings(language);
   const { data, error, retry } = usePractice(filter);
-  const fatihah = 'set' in filter;
-  const title = fatihah
-    ? ui.quickPractice
-    : topic
-      ? language === 'ur'
-        ? topic.titleUrdu
-        : topic.titleEnglish
-      : ui.practice;
-  const subtitle = fatihah
-    ? { text: ui.practiceDescription, lang: language }
-    : topic && language === 'en'
-      ? { text: topic.titleUrdu, lang: 'ur' as const }
-      : undefined;
-  if (!data || data.length === 0)
-    return (
-      <div className="practice-loading">
-        <div className="ui" lang={language} dir={language === 'ur' ? 'rtl' : 'ltr'}>
-          <BackButton language={language} onBack={onBack} />
-        </div>
-        <LoadState language={language} error={error || data?.length === 0} onRetry={retry} />
-      </div>
-    );
+  if (!data) return <LoadState language={language} error={error} onRetry={retry} />;
+  const names =
+    'set' in filter
+      ? {
+          name: ui.quickPractice,
+          title: { text: ui.quickPractice, lang: language },
+          subtitle: { text: ui.practiceDescription, lang: language },
+        }
+      : topic
+        ? {
+            name: language === 'ur' ? topic.titleUrdu : topic.titleEnglish,
+            title: { text: topic.titleUrdu, lang: 'ur' as const },
+            subtitle: { text: topic.titleEnglish, lang: 'en' as const },
+          }
+        : { name: ui.practice, title: { text: ui.practice, lang: language } };
   return (
     <QuizRunner
       questions={data}
       language={language}
-      title={title}
-      subtitle={subtitle}
+      {...names}
       onBack={onBack}
+      onWord={onWord}
       quranFont={quranFont}
     />
   );
@@ -324,6 +408,7 @@ export function PracticeGrammar({
   selection,
   onSelect,
   onOpenTopic,
+  onOpenWord,
   reviews,
 }: {
   language: UiLanguage;
@@ -331,40 +416,54 @@ export function PracticeGrammar({
   selection: PracticeFilter | null;
   onSelect: (filter: PracticeFilter | null) => void;
   onOpenTopic: (id: string, trigger: HTMLElement) => void;
+  onOpenWord: (id: string) => void;
   reviews: TopicReviews;
 }) {
   const ui = getUiStrings(language);
-  const direction = language === 'ur' ? 'rtl' : 'ltr';
+  const urdu = useUrduText();
+  const count = (value: number) => formatCount(value, language);
   const { data: topics, error, retry } = useTopics();
   const [query, setQuery] = useState('');
-  const list = useRef<HTMLDivElement>(null);
+  const view = useRef<HTMLElement>(null);
   const lastSelection = useRef<string | null>(null);
   const selectionKey = !selection ? null : 'set' in selection ? 'fatihah' : selection.topicId;
   // Urdu, Arabic, Roman Urdu ("muraqab e izafi") or English, best matches first.
+  const searching = normalizeText(query) !== '';
   const shown = useMemo(
-    () => (topics && normalizeText(query) ? searchTopics(topics, query) : topics),
-    [topics, query],
+    () => (topics && searching ? searchTopics(topics, query) : topics),
+    [topics, query, searching],
   );
+  /** " · 3 / 41": how many are shown. */
+  const topicCount = () => {
+    if (!topics || !shown) return '';
+    const some = shown.length < topics.length ? `${count(shown.length)} / ` : '';
+    return `${ui.separator}${some}${count(topics.length)}`;
+  };
+  const Forward = language === 'ur' ? ChevronLeft : ChevronRight;
 
   useEffect(() => {
-    if (selectionKey) {
-      lastSelection.current = selectionKey;
-      window.scrollTo({ top: 0, behavior: 'instant' });
-      return;
-    }
-    // Back to the list: return focus to the entry that opened the quiz.
+    // Back to the list: return focus to the entry that opened the quiz. (After the quiz of a topic
+    // in Study the reader comes here later, and has the focus on the tab.)
     const previous = lastSelection.current;
-    if (!previous) return;
-    requestAnimationFrame(() =>
-      list.current
-        ?.querySelector<HTMLButtonElement>(`[data-practice="${previous}"]`)
-        ?.focus({ preventScroll: false }),
-    );
+    lastSelection.current = selectionKey;
+    if (selectionKey || !previous) return;
+    requestAnimationFrame(() => {
+      const list = view.current;
+      // Nothing has the focus. (Safari gives it to what is around a clicked button.)
+      if (!list || !document.activeElement?.contains(list)) return;
+      list
+        .querySelector<HTMLButtonElement>(`[data-practice="${previous}"]`)
+        ?.focus({ preventScroll: true });
+    });
   }, [selectionKey]);
 
   if (selection)
     return (
-      <section className="practice-view" aria-label={ui.practiceGrammar}>
+      <section className="practice-view quiz-view" aria-label={ui.practiceGrammar}>
+        <header className="quiz-bar ui" {...interfaceText(language)}>
+          <BackButton language={language} onBack={() => onSelect(null)} />
+          <h1>{ui.practiceGrammar}</h1>
+        </header>
         <PracticeQuiz
           key={selectionKey}
           filter={selection}
@@ -374,121 +473,109 @@ export function PracticeGrammar({
           language={language}
           quranFont={quranFont}
           onBack={() => onSelect(null)}
+          onWord={onOpenWord}
         />
       </section>
     );
 
   return (
-    <section className="practice-view" aria-label={ui.practiceGrammar}>
-      <div className="practice-intro ui" lang={language} dir={direction}>
-        <div>
-          <h2>{ui.practiceGrammar}</h2>
-          <p>{ui.practiceGrammarDescription}</p>
-        </div>
-        <label className="topic-search">
-          <Search size={18} aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            placeholder={ui.searchTopicsHint}
-            aria-label={ui.searchTopics}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          {query && (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={ui.clearSearch}
-              onClick={() => setQuery('')}
+    <section
+      ref={view}
+      className="practice-view ui"
+      {...interfaceText(language)}
+      aria-label={ui.practiceGrammar}
+    >
+      <h1 className="page-title">{ui.practiceGrammar}</h1>
+      <p className="page-lead">{ui.practiceGrammarDescription}</p>
+      <button
+        type="button"
+        className="quick-practice"
+        data-practice="fatihah"
+        onClick={() => onSelect({ set: 'fatihah' })}
+      >
+        <Sparkles size={24} className="spark" aria-hidden="true" />
+        <span className="quick-practice-copy">
+          <strong>{ui.quickPractice}</strong>
+          <small>{ui.practiceDescription}</small>
+        </span>
+        <Forward size={22} aria-hidden="true" />
+      </button>
+      <div className="topic-tools">
+        <h2 className="topic-list-heading">
+          <span>{`${ui.allTopics}${topicCount()}`}</span>{' '}
+          {topics && <ReviewProgress topics={topics} language={language} reviews={reviews} />}
+        </h2>
+        <SearchField
+          language={language}
+          label={ui.searchTopics}
+          placeholder={ui.searchTopicsHint}
+          enterKeyHint="search"
+          value={query}
+          onChange={setQuery}
+          // The list has changed while typing. On a touch screen the keyboard still covers it.
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !prefersSearchFocus()) event.currentTarget.blur();
+          }}
+        />
+      </div>
+      <p className={shown?.length === 0 ? 'topic-empty' : 'sr-only'} role="status">
+        {shown?.length === 0
+          ? ui.noTopics
+          : searching && shown
+            ? `${count(shown.length)} ${shown.length === 1 ? ui.match : ui.matches}`
+            : ''}
+      </p>
+      {!shown ? (
+        <LoadState language={language} error={error} onRetry={retry} />
+      ) : (
+        <ul className="topic-list" aria-label={ui.grammarTopics} hidden={shown.length === 0}>
+          {shown.map((topic) => (
+            <li
+              key={topic.id}
+              id={`topic-${topic.id}`}
+              className="topic-item"
+              data-topic={topic.id}
             >
-              <X size={17} />
-            </button>
-          )}
-        </label>
-      </div>
-      <div ref={list}>
-        {!query && (
-          <button
-            type="button"
-            className="fatihah-practice ui"
-            lang={language}
-            dir={direction}
-            data-practice="fatihah"
-            onClick={() => onSelect({ set: 'fatihah' })}
-          >
-            <span className="practice-mark" aria-hidden="true">
-              <Sparkles size={21} />
-            </span>
-            <span className="fatihah-practice-copy">
-              <strong>
-                {getSurahTitle(1, language)} · {ui.quickPractice}
-              </strong>
-              <small>{ui.practiceDescription}</small>
-            </span>
-            {language === 'ur' ? <ArrowLeft size={18} /> : <ArrowRight size={18} />}
-          </button>
-        )}
-        {!shown ? (
-          <LoadState language={language} error={error} onRetry={retry} />
-        ) : (
-          <>
-            <h3 className="topic-list-heading ui" lang={language} dir={direction}>
-              {ui.grammarTopics}{' '}
-              <small>
-                {formatCount(shown.length, language)}
-                {query && topics ? ` / ${formatCount(topics.length, language)}` : ''}
-              </small>
-              {topics && <ReviewProgress topics={topics} language={language} reviews={reviews} />}
-            </h3>
-            {shown.length === 0 ? (
-              <p className="topic-empty ui" lang={language} dir={direction} role="status">
-                {ui.noResults}
-              </p>
-            ) : (
-              <ul className="topic-list" aria-label={ui.grammarTopics}>
-                {shown.map((topic) => (
-                  <li key={topic.id} className="topic-item" data-topic={topic.id}>
-                    <button
-                      type="button"
-                      className="topic-start"
-                      data-practice={topic.id}
-                      onClick={() => onSelect({ topicId: topic.id })}
-                    >
-                      <strong lang="ur" dir="rtl">
-                        {topic.titleUrdu}
-                      </strong>
-                      <span className="topic-english" lang="en" dir="ltr">
-                        {topic.titleEnglish}
-                      </span>
-                      <span className="topic-summary" lang="ur" dir="rtl">
-                        {topic.summaryUrdu}
-                      </span>
-                      <span className="topic-meta ui" lang={language} dir={direction}>
-                        <span>
-                          {formatCount(topic.questionCount, language)} {ui.topicQuestions}
-                        </span>
-                        <span>
-                          {formatCount(topic.occurrenceCount, language)} {ui.topicOccurrences}
-                        </span>
-                        <ReviewedBadge topicId={topic.id} language={language} reviews={reviews} />
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="topic-open icon-button"
-                      aria-label={`${ui.openTopic}: ${language === 'ur' ? topic.titleUrdu : topic.titleEnglish}`}
-                      title={ui.openTopic}
-                      onClick={(event) => onOpenTopic(topic.id, event.currentTarget)}
-                    >
-                      <BookOpenText size={20} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </div>
+              {/* The card starts a quiz, and its foot says so. */}
+              <button
+                type="button"
+                className="topic-start"
+                data-practice={topic.id}
+                onClick={() => onSelect({ topicId: topic.id })}
+              >
+                <span className="topic-card-text">
+                  <strong lang="ur" dir="rtl">
+                    {urdu(topic.titleUrdu)}
+                  </strong>
+                  <span className="topic-english" lang="en">
+                    {topic.titleEnglish}
+                  </span>
+                  <span className="topic-summary" lang="ur" dir="rtl">
+                    {urdu(topic.summaryUrdu)}
+                  </span>
+                  <ReviewedBadge topicId={topic.id} language={language} reviews={reviews} />
+                </span>
+                <span className="topic-meta">
+                  <Sparkles size={18} className="spark" aria-hidden="true" />
+                  <span>
+                    {`${ui.practice}${ui.separator}${count(topic.questionCount)} ${ui.topicQuestions}`}
+                  </span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="topic-open"
+                aria-haspopup="dialog"
+                aria-label={`${ui.openTopic}: ${language === 'ur' ? topic.titleUrdu : topic.titleEnglish}`}
+                onClick={(event) => onOpenTopic(topic.id, event.currentTarget)}
+              >
+                <span>{ui.openTopic}</span>
+                <Forward size={18} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

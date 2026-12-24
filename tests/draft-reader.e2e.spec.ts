@@ -63,7 +63,7 @@ function grammarLayer(study: DraftStudy | StudyData) {
 
 // The ayah chip opens a dialog with a number search and a grid of ayah buttons.
 const ayahSelector = (page: Page, name = 'Select ayah') =>
-  page.getByRole('button', { name, exact: true });
+  page.getByRole('button', { name: new RegExp(`^${name}`) });
 const ayahPicker = (page: Page, name = 'Select ayah') =>
   page.getByRole('dialog', { name, exact: true });
 async function chooseAyah(page: Page, number: number | string) {
@@ -82,7 +82,7 @@ async function expectAyahNumbers(page: Page, count: number, name = 'Select ayah'
 const wordButton = (page: Page, id: string) => page.locator(`[data-word-id="${id}"]`);
 
 async function chooseJuz(page: Page, number: number, surah: number) {
-  await page.getByRole('button', { name: 'Select surah', exact: true }).click();
+  await page.getByRole('button', { name: /^Select surah/ }).click();
   const catalog = page.getByRole('dialog', { name: 'Select surah', exact: true });
   await catalog.getByRole('button', { name: 'Juz', exact: true }).click();
   const juzCatalog = page.getByRole('dialog', { name: 'Select juz', exact: true });
@@ -176,20 +176,29 @@ test('390px published Al-Kahf reader opens a contextual verb paradigm and closes
   expect(root).toBeTruthy();
   const trigger = wordButton(page, selected.id);
   await trigger.scrollIntoViewIfNeeded();
-  const readingY = await page.evaluate(() => scrollY);
+  const place = () => trigger.evaluate((word) => word.getBoundingClientRect().top);
+  const reading = await place();
   await trigger.click();
   const sheet = page.locator('.word-sheet[open]');
   await expect(sheet).toBeVisible();
-  expect(withoutPauseMarks((await sheet.locator('#detail-title').textContent())!)).toBe(selected.arabic);
-  await expect(sheet.locator('.root-pair strong').first()).toHaveText(selected.root!);
+  expect(withoutPauseMarks((await sheet.locator('#detail-title').textContent())!)).toBe(
+    selected.arabic,
+  );
+  await expect(sheet.locator('.root-letters')).toHaveText(selected.root!);
   await expect(sheet.locator('.root-meaning p').first()).toHaveText(root.meaningUrdu);
   await expect(sheet.locator('.baab-title')).toHaveText(paradigm.baabUrdu);
-  await expect(sheet.locator('.verb-paradigm dd')).toHaveText([paradigm.past, paradigm.present, paradigm.pattern]);
-  await expect(sheet.locator('.detail-navigation')).toContainText(`${study.words.indexOf(selected) + 1} / 1579`);
+  await expect(sheet.locator('.verb-paradigm dd')).toHaveText([
+    paradigm.past,
+    paradigm.present,
+    paradigm.pattern,
+  ]);
+  await expect(sheet.locator('.detail-navigation')).toContainText(
+    `${(study.words.indexOf(selected) + 1).toLocaleString('en')} / 1,579`,
+  );
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await expect(trigger).toBeFocused();
-  expect(Math.abs((await page.evaluate(() => scrollY)) - readingY)).toBeLessThan(2);
+  expect(Math.abs((await place()) - reading)).toBeLessThan(2);
   await expect(ayahSelector(page)).toHaveAttribute('data-ayah', '75');
 });

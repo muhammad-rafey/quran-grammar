@@ -24,15 +24,13 @@ Expo SDK 57 requires Reanimated 4.5.1 with Worklets 0.10.1. The root override ke
 
 ## API configuration
 
-The build reads Expo's production `.env` files in `apps/mobile/`; an existing shell `EXPO_PUBLIC_API_URL` takes precedence. Use an HTTPS API origin for an APK that connects to a deployed backend. Public client environment values are bundled into the APK and must not contain credentials. If the API origin is unset, the app uses its bundled 42-Surah edition. If a configured backend is unavailable, the app offers retry and the matching saved lesson.
-
-To explicitly build the offline edition regardless of dotenv configuration, on macOS/Linux:
+All content is bundled in the APK. It uses the API only to send error reports, by default to the public website, so a test APK writes into the real log. To send them elsewhere, set the origin (HTTPS, because Android blocks cleartext HTTP in a standalone APK):
 
 ```sh
-EXPO_PUBLIC_API_URL= npm run build:android:apk
+EXPO_PUBLIC_API_URL=https://test.example npm run build:android:apk
 ```
 
-HTTP origins such as `localhost` are useful with Expo Go during development, but Android release security may block cleartext HTTP in the standalone APK. Use HTTPS for a connected standalone test; no permissive network policy is added automatically.
+The build also reads Expo's production `.env` files in `apps/mobile/`; an existing shell value takes precedence. Public client environment values are bundled into the APK and must not contain credentials.
 
 ## Development
 
@@ -44,9 +42,9 @@ npm run dev:ios
 
 Run the command for the platform you want. Web starts Vite and the API. The mobile commands start Metro in Expo Go mode and launch the selected emulator/simulator, reusing an existing healthy Quran Grammar API or starting one. A different service on the API port causes a clear error rather than being stopped. Ctrl+C closes the Metro/API processes started by that command; reused services remain running.
 
-Without a configured `EXPO_PUBLIC_API_URL`, the Android emulator uses `http://10.0.2.2:4000` and iPhone simulator uses `http://127.0.0.1:4000`. Those addresses refer to the host computer from the respective simulators. Set `PORT` to change the API port. `apps/mobile/.env` or a shell environment value can select another API origin; physical phones need a reachable LAN or HTTPS origin.
+A development build sends error reports only when `apps/mobile/.env` or a shell environment value sets `EXPO_PUBLIC_API_URL`. From the Android emulator the host computer is `http://10.0.2.2:4000`, from the iPhone simulator `http://127.0.0.1:4000`; physical phones need a reachable LAN or HTTPS origin. Set `PORT` to change the API port.
 
-Expo Go fits the current module set and gives fast development iteration. It is separate from the standalone test APK. Adding native modules outside Expo Go or testing project-specific native behavior requires a custom development build.
+Expo Go has every native module of the app except `modules/text-drawing`, which corrects Nastaliq text on iOS, and gives fast development iteration. It is separate from the standalone test APK. Testing project-specific native behavior requires a real build.
 
 Extra Expo CLI arguments can follow `--`, for example `npm run dev:android -- --port 8091` when another project already uses Metro's default port.
 

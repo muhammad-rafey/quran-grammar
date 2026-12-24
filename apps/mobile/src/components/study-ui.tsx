@@ -1,16 +1,19 @@
 import {
   ActivityIndicator,
+  Alert,
   Linking,
+  Platform,
   Pressable,
-  Text,
   View,
   type TextStyle,
 } from 'react-native';
 import type { ReactNode } from 'react';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
+import { InlineText, Text, useScaledSize } from '@/components/text';
 import { useStudy } from '@/state/study-provider';
 import { useInterface } from '@/state/preferences-provider';
+import { raisedEdge } from '@/theme/raised-edge';
 import { cardStyle, latinInUrdu, lineEndSlack } from '@/theme/tokens';
 import { themed, useTheme } from '@/theme/theme';
 import { useTypography } from '@/theme/typography';
@@ -20,6 +23,8 @@ export function Action({
   onPress,
   disabled = false,
   quiet = false,
+  onTint = false,
+  control,
   label,
   testID,
 }: {
@@ -27,6 +32,10 @@ export function Action({
   onPress: () => void;
   disabled?: boolean;
   quiet?: boolean;
+  /** A quiet button on a tinted card, where its usual tint would not show. */
+  onTint?: boolean;
+  /** It shares its row with others (see Text). */
+  control?: boolean;
   label?: string;
   testID?: string;
 }) {
@@ -41,18 +50,23 @@ export function Action({
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => ({
-        minHeight: 46,
         paddingHorizontal: 16,
         paddingVertical: 9,
         borderRadius: 16,
-        borderBottomWidth: pressed ? 1 : 4,
+        ...raisedEdge(pressed, 4, { minHeight: 46 }),
         borderColor: quiet ? colors.edge : colors.primaryEdge,
-        backgroundColor: quiet ? colors.wash : colors.primary,
+        backgroundColor: !quiet ? colors.primary : onTint ? colors.paper : colors.wash,
         opacity: disabled ? 0.4 : pressed ? 0.85 : 1,
         justifyContent: 'center',
       })}
     >
-      <Text style={[labelStyle, { textAlign: 'center', color: quiet ? colors.primary : colors.onPrimary }]}>
+      <Text
+        control={control}
+        style={[
+          labelStyle,
+          { textAlign: 'center', color: quiet ? colors.primary : colors.onPrimary },
+        ]}
+      >
         {children}
         {lineEndSlack}
       </Text>
@@ -63,18 +77,41 @@ export function Action({
 export function Label({
   children,
   muted = false,
+  control,
+  oneLine = false,
   style,
 }: {
   children: ReactNode;
   muted?: boolean;
+  /** The label of a control that shares its row with others (see Text). */
+  control?: boolean;
+  /** Stays on one line, in smaller type if it has to: a long name would break inside the word. */
+  oneLine?: boolean;
   style?: TextStyle;
 }) {
-  const { labelText } = useInterface();
+  const { labelText, isUrdu } = useInterface();
   const { colors } = useTheme();
   // The size goes through labelText so Urdu text gets a lineHeight its font needs.
   const { fontSize = muted ? 14 : 16, lineHeight, ...rest } = style ?? {};
+  const size = labelText(fontSize, lineHeight);
+  // iOS compares the height as well: a text with a line height of its own stays as tall in smaller
+  // type, so it would end up in 4pt. A Latin text gets padding instead (the system font is 1.2 em
+  // tall). Urdu needs its line height, and its names are short enough without this.
+  const ios = Platform.OS === 'ios';
+  const shrinks = oneLine && !(ios && isUrdu);
+  const ownHeight = shrinks &&
+    ios &&
+    size.lineHeight !== undefined && {
+      lineHeight: undefined,
+      paddingVertical: (size.lineHeight - 1.2 * fontSize) / 2,
+    };
   return (
-    <Text style={[labelText(fontSize, lineHeight), muted && { color: colors.muted }, rest]}>
+    <Text
+      control={control}
+      style={[size, muted && { color: colors.muted }, ownHeight, rest]}
+      {...(oneLine && { numberOfLines: 1 })}
+      {...(shrinks && { adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}
+    >
       {children}
       {lineEndSlack}
     </Text>
@@ -103,6 +140,20 @@ export function Paragraph({
       : typography.body;
   return (
     <Text selectable style={typography.safe([base, style])}>
+      {children}
+      {lineEndSlack}
+    </Text>
+  );
+}
+
+/** The title of a tab, at the top of its page. */
+export function PageTitle({ children }: { children: string }) {
+  const { labelText, isUrdu } = useInterface();
+  return (
+    <Text
+      accessibilityRole="header"
+      style={[labelText(24, isUrdu ? 40 : 32), { fontWeight: '700' }]}
+    >
       {children}
       {lineEndSlack}
     </Text>
@@ -182,11 +233,22 @@ export function InitialDataState({
           <Text accessibilityRole="alert" style={[labelStyle, { textAlign: 'center' }]}>
             {ui.loadError}
           </Text>
+          <Label muted style={{ textAlign: 'center' }}>
+            {ui.loadErrorHelp}
+          </Label>
           <Action onPress={retry}>{ui.retry}</Action>
         </>
       )}
     </View>
   );
+}
+
+/** Opens a web page; without an app for it, the address is shown so it can be typed elsewhere. */
+export function useOpenLink() {
+  const { ui } = useInterface();
+  return (url: string) => {
+    Linking.openURL(url).catch(() => Alert.alert(ui.linkError, url));
+  };
 }
 
 /** One source credit in Settings → About: a link of at least the minimum touch height. */
@@ -200,25 +262,32 @@ function CreditLink({
   children: ReactNode;
 }) {
   const { colors } = useTheme();
+  const openLink = useOpenLink();
   return (
-    <Text
-      onPress={() => void Linking.openURL(url)}
+    <Pressable
       accessibilityRole="link"
-      style={[style, { color: colors.muted, paddingVertical: 10, minHeight: 44 }]}
+      onPress={() => openLink(url)}
+      style={({ pressed }) => ({
+        minHeight: 44,
+        justifyContent: 'center',
+        opacity: pressed ? 0.6 : 1,
+      })}
     >
-      {children}
-      {lineEndSlack}
-    </Text>
+      <Text style={[style, { color: colors.muted }]}>
+        {children}
+        {lineEndSlack}
+      </Text>
+    </Pressable>
   );
 }
 
 const linkStyles = themed((colors) => {
-  const link = { color: colors.primary, textDecorationLine: 'underline' } as const;
-  return {
-    link,
-    // "Quran.com" inside an Urdu credit: the Urdu font has no Latin, and the fallback is a serif.
-    latin: { ...link, ...latinInUrdu } as TextStyle,
+  const name: TextStyle = {
+    color: colors.primary,
+    textDecorationLine: 'underline',
+    ...latinInUrdu,
   };
+  return { name };
 });
 
 /**
@@ -228,26 +297,23 @@ const linkStyles = themed((colors) => {
  */
 export function AboutSection() {
   const { ui, labelText, count } = useInterface();
-  const links = linkStyles(useTheme().colors);
+  const name = [linkStyles(useTheme().colors).name, { fontSize: useScaledSize(14) }];
   const router = useRouter();
   const version = Constants.expoConfig?.version;
   return (
     <Section title={ui.about}>
-      <CreditLink
-        url="https://corpus.quran.com"
-        style={{ fontSize: 14, lineHeight: 20, textAlign: 'left', writingDirection: 'ltr' }}
-      >
-        {'Morphology: '}
-        <Text style={links.link}>Quranic Arabic Corpus</Text>
+      <CreditLink url="https://corpus.quran.com" style={labelText(14)}>
+        {`${ui.grammarSource}: `}
+        <InlineText style={name}>Quranic Arabic Corpus</InlineText>
       </CreditLink>
       <CreditLink url="https://quran.com" style={labelText(14)}>
         {`${ui.translationSource}: `}
-        <Text style={links.latin}>Quran.com</Text>
+        <InlineText style={name}>Quran.com</InlineText>
       </CreditLink>
-      <Action quiet testID="open-privacy" onPress={() => router.push('/privacy')}>
+      <Action quiet testID="open-privacy" onPress={() => router.navigate('/privacy')}>
         {ui.privacyPolicy}
       </Action>
-      <Action quiet testID="open-support" onPress={() => router.push('/support')}>
+      <Action quiet testID="open-support" onPress={() => router.navigate('/support')}>
         {ui.support}
       </Action>
       {version ? <Label muted>{`${ui.version} ${count(version)}`}</Label> : null}

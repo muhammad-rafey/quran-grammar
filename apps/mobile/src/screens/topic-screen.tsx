@@ -1,29 +1,30 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   exampleQuranText,
-  spaceQuranText,
-  splitAyahAtWord,
   translationText,
   type GrammarTopicDetail,
-  type ReadingFont,
   type ResolvedTopicExample,
 } from '@quran-grammar/core';
 import { AppIcon } from '@/components/app-icon';
 import { BackBar } from '@/components/back-bar';
+import { MarkedAyah } from '@/components/marked-ayah';
 import { Action, Label, Paragraph, Section } from '@/components/study-ui';
+import { largestWordSize, QuranWord, Text } from '@/components/text';
 import { useTopic } from '@/state/content-hooks';
 import { useInterface } from '@/state/preferences-provider';
 import { useStackBack } from '@/state/use-back';
-import { parseWordLocation } from '@/state/word-location';
+import { raisedEdge } from '@/theme/raised-edge';
 import { cardStyle, lineEndSlack, radius, row, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 import { useTypography } from '@/theme/typography';
 import { LoadState } from './practice-grammar';
 
 const topicIdPattern = /^[a-z0-9-]{1,64}$/;
+/** The room (dp) for an example's word beside its arrow on a phone 360dp wide (see wordRoom). */
+const exampleWordRoom = 240;
 
 export function validTopicId(value: unknown): string | null {
   return typeof value === 'string' && topicIdPattern.test(value) ? value : null;
@@ -51,7 +52,7 @@ export default function TopicScreen() {
   if (!id || (!topic.loading && !topic.error && !topic.data))
     body = (
       <View style={container}>
-        <Label>{ui.notFound}</Label>
+        <Label>{ui.topicNotFound}</Label>
         <Action onPress={close}>{ui.backToStudy}</Action>
       </View>
     );
@@ -73,10 +74,13 @@ export default function TopicScreen() {
         <TopicBody
           topic={topic.data}
           onWord={(wordId) =>
-            router.push({ pathname: '/word/[id]', params: { id: wordId, preview: '1' } })
+            router.navigate({ pathname: '/word/[id]', params: { id: wordId, preview: '1' } })
           }
           onPractice={() =>
-            router.push({ pathname: '/practice/[topicId]', params: { topicId: topic.data!.id } })
+            router.navigate({
+              pathname: '/practice/[topicId]',
+              params: { topicId: topic.data!.id },
+            })
           }
         />
         <Action quiet onPress={close}>
@@ -102,7 +106,7 @@ function TopicBody({
   onWord: (id: string) => void;
   onPractice: () => void;
 }) {
-  const { ui, count } = useInterface();
+  const { ui, count, isUrdu } = useInterface();
   const type = useTypography();
   const { colors } = useTheme();
   const card = cardStyle(colors);
@@ -112,7 +116,7 @@ function TopicBody({
     .filter(Boolean);
   const practice = (
     <Action onPress={onPractice} label={`${ui.practiceThisTopic}: ${topic.titleUrdu}`}>
-      {`${ui.practiceThisTopic} · ${count(topic.questionCount)} ${ui.topicQuestions}`}
+      {`${ui.practiceThisTopic}${ui.separator}${count(topic.questionCount)} ${ui.topicQuestions}`}
     </Action>
   );
   return (
@@ -131,7 +135,7 @@ function TopicBody({
           style={{
             fontSize: 16,
             lineHeight: 24,
-            textAlign: 'left',
+            textAlign: isUrdu ? 'right' : 'left',
             writingDirection: 'ltr',
             color: colors.muted,
           }}
@@ -140,7 +144,9 @@ function TopicBody({
         </Text>
         <Paragraph>{topic.summaryUrdu}</Paragraph>
         <Label muted>
-          {`${count(topic.questionCount)} ${ui.topicQuestions} · ${count(topic.occurrenceCount)} ${ui.topicOccurrences}`}
+          {`${count(topic.questionCount)} ${ui.topicQuestions}${ui.separator}${count(topic.occurrenceCount)} ${
+            topic.occurrenceCount === 1 ? ui.topicOccurrence : ui.topicOccurrences
+          }`}
         </Label>
       </View>
       {practice}
@@ -154,11 +160,10 @@ function TopicBody({
       {topic.pointsUrdu.length > 0 && (
         <Section title={ui.keyPoints}>
           {topic.pointsUrdu.map((point, index) => (
-            <View
-              key={index}
-              style={{ ...row, alignItems: 'flex-start', gap: spacing.sm }}
-            >
-              <Text style={[type.body, { color: colors.gold }]}>•</Text>
+            <View key={index} style={{ ...row, alignItems: 'flex-start', gap: spacing.sm }}>
+              <Text aria-hidden style={[type.body, { color: colors.gold }]}>
+                •
+              </Text>
               <Paragraph style={{ flex: 1 }}>{point}</Paragraph>
             </View>
           ))}
@@ -192,16 +197,6 @@ function TopicBody({
   );
 }
 
-/**
- * The example's word and ayah in the Quran font's orthography (IndoPak fonts get the IndoPak
- * text), with the ayah split around the studied occurrence so it can be emphasised in place.
- */
-function exampleText(example: ResolvedTopicExample, quranFont: ReadingFont) {
-  const text = exampleQuranText(example, quranFont);
-  const position = parseWordLocation(example.wordId)?.position ?? 0;
-  return { ...text, parts: splitAyahAtWord(text.ayah, text.word, position) };
-}
-
 function ExampleCard({
   example,
   onWord,
@@ -216,26 +211,36 @@ function ExampleCard({
   const { colors } = useTheme();
   const translation = translationText(example.translations, translationId);
   const { arabicText } = type;
-  const { word, ayah, parts } = exampleText(example, type.quranFont);
+  const { word, ayah } = exampleQuranText(example, type.quranFont);
   const reference = `${count(example.surah)}:${count(example.ayah)}`;
   return (
     <Pressable
       testID={`topic-example-${example.wordId}`}
       accessibilityRole="button"
-      accessibilityLabel={`${word}، ${example.meaningUrdu}. ${ui.surah} ${reference}`}
+      // It stands for all the text in the card.
+      accessibilityLabel={[
+        `${word}، ${example.meaningUrdu}`,
+        `${ui.surah} ${reference}`,
+        ayah,
+        translation,
+        example.noteUrdu,
+      ]
+        .filter(Boolean)
+        .join('. ')}
       accessibilityHint={ui.wordStudy}
       onPress={() => onWord(example.wordId)}
       style={({ pressed }) => ({
         borderRadius: radius.md,
         borderWidth: 1,
         borderColor: colors.border,
-        borderBottomWidth: pressed ? 1 : 3,
+        ...raisedEdge(pressed, 3),
         backgroundColor: pressed ? colors.wash : colors.background,
         padding: spacing.md,
         gap: spacing.xs,
       })}
     >
-      <View style={{ ...controlRow, justifyContent: 'space-between' }}>
+      {/* A wide word in large type goes below the reference, still at the end of its line. */}
+      <View style={{ ...controlRow, flexWrap: 'wrap' }}>
         <View
           style={{
             paddingHorizontal: spacing.sm,
@@ -248,25 +253,32 @@ function ExampleCard({
             {lineEndSlack}
           </Text>
         </View>
-        <View style={{ ...controlRow, gap: spacing.xs }}>
-          <Text style={[type.arabic, arabicText(30), { color: colors.primary }]}>
-            {word}
-          </Text>
+        <View
+          style={{
+            ...controlRow,
+            gap: spacing.xs,
+            [isUrdu ? 'marginRight' : 'marginLeft']: 'auto',
+          }}
+        >
+          <QuranWord
+            word={word}
+            font={type.quranFont}
+            style={[
+              type.arabic,
+              arabicText(30, largestWordSize(type.quranFont.family, exampleWordRoom)),
+              { color: colors.primary },
+            ]}
+            room={exampleWordRoom}
+          />
           <AppIcon name={isUrdu ? 'chevronLeft' : 'chevronRight'} size={18} />
         </View>
       </View>
-      <Text style={[type.arabic, arabicText(compact ? 23 : 26)]}>
-        {parts ? (
-          <>
-            {parts.before ? spaceQuranText(`${parts.before} `, type.quranFont) : ''}
-            <Text style={{ color: colors.primary, backgroundColor: colors.lime }}>{parts.word}</Text>
-            {parts.after ? spaceQuranText(` ${parts.after}`, type.quranFont, parts.word) : ''}
-          </>
-        ) : (
-          spaceQuranText(ayah, type.quranFont)
-        )}
-      </Text>
-      {translation ? <Paragraph muted translation>{translation}</Paragraph> : null}
+      <MarkedAyah texts={example} wordId={example.wordId} style={arabicText(compact ? 23 : 26)} />
+      {translation ? (
+        <Paragraph muted translation>
+          {translation}
+        </Paragraph>
+      ) : null}
       {example.noteUrdu ? (
         <View
           style={{

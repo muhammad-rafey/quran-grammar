@@ -1,6 +1,13 @@
 export type UiLanguage = 'en' | 'ur';
 
 const english = {
+  appName: 'Quran Grammar',
+  /** Between two short parts of a line. In Urdu a dot beside a number would read as a zero (۰). */
+  separator: ' · ',
+  /** Between the parts of a name that only screen readers speak. */
+  comma: ', ',
+  /** The name of the row of tabs, for screen readers. */
+  mainMenu: 'Main menu',
   study: 'Study',
   grammar: 'Grammar',
   settings: 'Settings',
@@ -22,6 +29,7 @@ const english = {
   wordMeanings: 'Show word meanings',
   clearSearch: 'Clear search',
   noResults: 'No matching words',
+  match: 'match',
   matches: 'matches',
   selectWord: 'Select a word to explore its grammar.',
   ayah: 'Ayah',
@@ -38,10 +46,13 @@ const english = {
   wordInAyah: 'Word in its ayah',
   viewGrammar: 'View grammar',
   backToStudy: 'Back to study',
+  skipToContent: 'Skip to content',
   loading: 'Loading study content…',
   loadError: 'Could not load the study content.',
+  loadErrorHelp: 'If your device is low on storage, free up some space and try again.',
   retry: 'Try again',
   connectionHint: 'Check your connection and try again.',
+  serverHint: 'The problem is on our side. Please try again in a few minutes.',
   root: 'Root letters',
   headword: 'Headword',
   rootMeaning: 'Root meaning',
@@ -63,13 +74,14 @@ const english = {
   surahTitle: 'Al-Fatihah',
   noRoot: 'No root is assigned in this analysis.',
   notFound: 'Word not found',
+  topicNotFound: 'Topic not found',
   conciseMeaning: 'Meaning',
   surah: 'Surah',
   juz: 'Juz',
   selectSurah: 'Select surah',
   selectJuz: 'Select juz',
   selectAyah: 'Select ayah',
-  searchSurah: 'Search name or number, e.g. 2:255',
+  searchSurah: 'Name or number, e.g. 2:255',
   searchSurahLabel: 'Search surahs by name or number',
   noSurahMatch: 'No surah matches your search',
   surahSearchHelp:
@@ -77,14 +89,18 @@ const english = {
   ayahRange: 'Ayahs',
   practice: 'Practice',
   quickPractice: 'Quick practice',
-  practiceDescription: 'Three short questions from Al-Fatihah.',
+  // The hyphen that does not break: the name stays on one line.
+  practiceDescription: 'Three short questions from Al\u2011Fatihah.',
   startPractice: 'Start practice',
   question: 'Question',
   of: 'of',
   checkAnswer: 'Check answer',
   correctAnswer: 'That’s right',
   tryAgainAnswer: 'Not quite. Let’s learn why.',
+  correctOption: 'correct answer',
+  incorrectOption: 'your answer, not correct',
   nextQuestion: 'Next question',
+  seeResult: 'See result',
   practiceComplete: 'Practice complete',
   practiceScore: 'Correct answers',
   restartPractice: 'Practice again',
@@ -94,6 +110,7 @@ const english = {
   grammarTopics: 'Grammar topics',
   practiceGrammarDescription: 'Multiple-choice questions for every grammar topic.',
   topicQuestions: 'questions',
+  topicOccurrence: 'occurrence',
   topicOccurrences: 'occurrences',
   keyPoints: 'Key points',
   explanation: 'Explanation',
@@ -104,7 +121,8 @@ const english = {
   openTopic: 'Open topic',
   loadFailed: 'Could not load. Try again.',
   searchTopics: 'Search topics',
-  searchTopicsHint: 'Search topics in English, Urdu or Roman Urdu',
+  searchTopicsHint: 'Search, e.g. noun, ism, اسم',
+  noTopics: 'No matching topics',
   showMore: 'Show more',
   readingLayout: 'Reading layout',
   readingLayoutHelp: 'Choose how the Quran is shown while you study.',
@@ -121,8 +139,11 @@ const english = {
   urduFont: 'Urdu font',
   fontPreview: 'Preview',
   fontDownload: 'Downloads about {size} MB when chosen.',
+  fontLoading: 'Loading this font…',
+  fontFailed: 'This font could not be loaded. Check your connection and choose it again.',
   translator: 'Translation',
   translatorHelp: 'Choose whose Urdu translation is shown under each ayah.',
+  grammarSource: 'Morphology and grammar',
   translationSource: 'Ayah translations and Urdu word-by-word meanings',
   theme: 'Theme',
   themeHelp: 'Choose light or dark colours, or follow your device setting.',
@@ -138,12 +159,22 @@ const english = {
   resetTextSize: 'Reset to 100%',
   privacyPolicy: 'Privacy policy',
   support: 'Help and support',
+  linkError: 'Could not open this link',
   version: 'Version',
+  crashTitle: 'Something went wrong',
+  crashHelp: 'This screen could not be shown. Your settings are safe.',
+  openFatihah: 'Go to Al-Fatihah',
+  pageNotFound: 'Page not found',
+  pageNotFoundHelp: 'This link does not lead to anything in the app.',
 } as const;
 
 export type UiStrings = { readonly [Key in keyof typeof english]: string };
 
 const urdu: UiStrings = {
+  appName: 'قرآن گرامر',
+  separator: '، ',
+  comma: '، ',
+  mainMenu: 'مین مینو',
   study: 'مطالعہ',
   grammar: 'قواعد',
   settings: 'ترتیبات',
@@ -165,6 +196,7 @@ const urdu: UiStrings = {
   wordMeanings: 'الفاظ کے معنی دکھائیں',
   clearSearch: 'تلاش صاف کریں',
   noResults: 'کوئی لفظ نہیں ملا',
+  match: 'نتیجہ',
   matches: 'نتائج',
   selectWord: 'قواعد سمجھنے کے لیے کسی لفظ کو منتخب کریں۔',
   ayah: 'آیت',
@@ -181,10 +213,13 @@ const urdu: UiStrings = {
   wordInAyah: 'آیت میں لفظ',
   viewGrammar: 'قواعد دیکھیں',
   backToStudy: 'مطالعے پر واپس جائیں',
+  skipToContent: 'براہِ راست مواد پر جائیں',
   loading: 'مطالعے کا مواد حاصل کیا جا رہا ہے…',
   loadError: 'مطالعے کا مواد حاصل نہیں ہو سکا۔',
+  loadErrorHelp: 'اگر آپ کے آلے میں جگہ کم ہے تو کچھ جگہ خالی کر کے دوبارہ کوشش کریں۔',
   retry: 'دوبارہ کوشش کریں',
   connectionHint: 'انٹرنیٹ کنکشن چیک کریں اور دوبارہ کوشش کریں۔',
+  serverHint: 'مسئلہ ہماری طرف سے ہے۔ براہِ کرم چند منٹ بعد دوبارہ کوشش کریں۔',
   root: 'مادے کے حروف',
   headword: 'بنیادی لفظ',
   rootMeaning: 'مادے کا معنی',
@@ -206,13 +241,14 @@ const urdu: UiStrings = {
   surahTitle: 'سورۃ الفاتحہ',
   noRoot: 'اس تجزیے میں کوئی مادہ درج نہیں ہے۔',
   notFound: 'لفظ نہیں ملا',
+  topicNotFound: 'موضوع نہیں ملا',
   conciseMeaning: 'معنی',
   surah: 'سورت',
   juz: 'پارہ',
   selectSurah: 'سورت منتخب کریں',
   selectJuz: 'پارہ منتخب کریں',
   selectAyah: 'آیت منتخب کریں',
-  searchSurah: 'نام یا نمبر تلاش کریں، مثلاً ۲:۲۵۵',
+  searchSurah: 'نام یا نمبر، مثلاً ۲:۲۵۵',
   searchSurahLabel: 'سورت کا نام یا نمبر تلاش کریں',
   noSurahMatch: 'تلاش سے کوئی سورت نہیں ملی',
   surahSearchHelp: 'نمبر، نام (جیسے البقرہ یا یٰسین، رومن اردو میں بھی) یا آیت کے لیے ۲:۲۵۵ لکھیں۔',
@@ -226,7 +262,10 @@ const urdu: UiStrings = {
   checkAnswer: 'جواب دیکھیں',
   correctAnswer: 'درست جواب',
   tryAgainAnswer: 'یہ جواب درست نہیں۔ آئیے وجہ سمجھیں۔',
+  correctOption: 'درست جواب',
+  incorrectOption: 'آپ کا جواب، درست نہیں',
   nextQuestion: 'اگلا سوال',
+  seeResult: 'نتیجہ دیکھیں',
   practiceComplete: 'مشق مکمل',
   practiceScore: 'درست جوابات',
   restartPractice: 'دوبارہ مشق کریں',
@@ -236,6 +275,7 @@ const urdu: UiStrings = {
   grammarTopics: 'قواعد کے موضوعات',
   practiceGrammarDescription: 'ہر قاعدے پر کثیر انتخابی سوالات۔',
   topicQuestions: 'سوالات',
+  topicOccurrence: 'مثال',
   topicOccurrences: 'مثالیں',
   keyPoints: 'اہم نکات',
   explanation: 'وضاحت',
@@ -246,7 +286,8 @@ const urdu: UiStrings = {
   openTopic: 'موضوع کھولیں',
   loadFailed: 'لوڈ نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
   searchTopics: 'موضوعات تلاش کریں',
-  searchTopicsHint: 'موضوعات اردو، رومن اردو یا انگریزی میں تلاش کریں',
+  searchTopicsHint: 'تلاش کریں، مثلاً اسم، ism، noun',
+  noTopics: 'کوئی موضوع نہیں ملا',
   showMore: 'مزید دکھائیں',
   readingLayout: 'تلاوت کا انداز',
   readingLayoutHelp: 'منتخب کریں کہ مطالعے کے دوران قرآن کیسے دکھایا جائے۔',
@@ -263,8 +304,11 @@ const urdu: UiStrings = {
   urduFont: 'اردو فونٹ',
   fontPreview: 'نمونہ',
   fontDownload: 'منتخب کرنے پر تقریباً {size} ایم بی ڈاؤن لوڈ ہوگا۔',
+  fontLoading: 'یہ خط لوڈ ہو رہا ہے…',
+  fontFailed: 'یہ خط لوڈ نہیں ہو سکا۔ انٹرنیٹ کنکشن چیک کریں اور اسے دوبارہ منتخب کریں۔',
   translator: 'ترجمہ',
   translatorHelp: 'منتخب کریں کہ ہر آیت کے نیچے کس کا اردو ترجمہ دکھایا جائے۔',
+  grammarSource: 'صرف اور نحو',
   translationSource: 'آیات کے تراجم اور لفظ بہ لفظ اردو معانی',
   theme: 'تھیم',
   themeHelp: 'ہلکے یا گہرے رنگ منتخب کریں، یا اپنے آلے کی ترتیب کے مطابق رکھیں۔',
@@ -280,7 +324,13 @@ const urdu: UiStrings = {
   resetTextSize: 'اصل سائز (۱۰۰٪)',
   privacyPolicy: 'رازداری کی پالیسی',
   support: 'مدد اور رابطہ',
+  linkError: 'یہ لنک نہیں کھل سکا',
   version: 'ورژن',
+  crashTitle: 'کوئی خرابی پیش آ گئی',
+  crashHelp: 'یہ اسکرین نہیں دکھائی جا سکی۔ آپ کی ترتیبات محفوظ ہیں۔',
+  openFatihah: 'سورۃ الفاتحہ پر جائیں',
+  pageNotFound: 'صفحہ نہیں ملا',
+  pageNotFoundHelp: 'اس لنک پر ایپ میں کچھ موجود نہیں۔',
 };
 
 /** Validate a stored preference before passing it into the interface. */
@@ -293,12 +343,27 @@ export function getUiStrings(language: UiLanguage): UiStrings {
   return language === 'ur' ? urdu : english;
 }
 
-/** Use deterministic digits on web and native, independent of device locale. */
+/**
+ * Use deterministic digits on web and native, independent of device locale. A number (not text such
+ * as a version or typed digits) of 1,000 and more gets its thousands separated.
+ */
 export function formatCount(value: number | string, language: UiLanguage): string {
-  const ascii = String(value)
+  const text =
+    typeof value === 'number'
+      ? String(value).replace(/\B(?=(\d{3})+$)/g, language === 'ur' ? '\u066C' : ',')
+      : value;
+  const ascii = text
     .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
     .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
   return language === 'ur'
     ? ascii.replace(/[0-9]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]!)
     : ascii;
+}
+
+/**
+ * A percentage, e.g. 115%. In Urdu the sign follows the number in reading direction, on its left;
+ * U+061C keeps it there where no Urdu word comes before the number.
+ */
+export function formatPercent(value: number, language: UiLanguage): string {
+  return language === 'ur' ? `\u061C${formatCount(value, language)}٪` : `${value}%`;
 }

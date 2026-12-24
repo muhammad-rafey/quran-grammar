@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getStudy, grammarTopicSources } from './content';
+import { getGrammarContent, getStudy, grammarTopicSources } from './content';
 import {
   isLatinQuery,
   matchesEnglish,
@@ -144,6 +144,10 @@ test('grammar topic search finds real topics by Roman Urdu, Urdu and English', (
     ['hal', 'حال'],
     ['relative', 'اسمِ موصول اور صلہ'],
     ['vocative', 'ندا اور منادیٰ'],
+    // فعل shares the consonants of فاعل and is in many more titles.
+    ['fail', 'فاعل'],
+    ["fa'il", 'فاعل'],
+    ['ism e fail', 'اسمِ فاعل اور اسمِ مفعول'],
     // Urdu script keeps working as before.
     ['مرکب', 'مرکبِ اضافی'],
     ['فعل ماضی', 'فعلِ ماضی'],
@@ -155,6 +159,13 @@ test('grammar topic search finds real topics by Roman Urdu, Urdu and English', (
     assert.ok(found.length >= 5 && found.every((t) => t.startsWith('ضمیر')), query);
   }
   assert.ok(topics('past tense').slice(0, 2).includes('فعلِ ماضی'));
+  // "jh" is one sound in جھ and two in مجہول.
+  assert.deepEqual(topics('majhool'), topics('مجہول'));
+  assert.equal(searchTopics(grammarTopicSources, 'fail majhool')[0]?.id, 'passive');
+  // A one-word title that is the word typed comes first; بدل without its ب is not such a title.
+  assert.equal(topics('fail')[0], 'فاعل');
+  assert.equal(topics('badal')[0], 'بدل');
+  assert.match(searchTopics(getGrammarContent().topics, 'dual')[0]!.titleEnglish, /^Dual/);
   // Ranking, not list order, puts the idafa topic first (the API lists topics differently).
   assert.equal(searchTopics([...grammarTopicSources].reverse(), 'possessive')[0]?.id, 'idafa');
   assert.equal(searchTopics([...grammarTopicSources].reverse(), 'muraqab e izafi')[0]?.id, 'idafa');

@@ -1,8 +1,8 @@
-import { Linking, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLegalPage, supportUrl, type LegalPageId } from '@quran-grammar/core';
 import { BackBar } from '@/components/back-bar';
-import { Action, Label, Section } from '@/components/study-ui';
+import { Action, Label, Section, useOpenLink } from '@/components/study-ui';
 import { useInterface } from '@/state/preferences-provider';
 import { useStackBack } from '@/state/use-back';
 
@@ -11,6 +11,7 @@ export function LegalScreen({ page }: { page: LegalPageId }) {
   const { language } = useInterface();
   const insets = useSafeAreaInsets();
   const close = useStackBack();
+  const openLink = useOpenLink();
   const content = getLegalPage(page, language);
   return (
     <View style={{ flex: 1 }}>
@@ -32,7 +33,7 @@ export function LegalScreen({ page }: { page: LegalPageId }) {
             <Label>{section.text}</Label>
           </Section>
         ))}
-        <Action quiet onPress={() => void Linking.openURL(supportUrl)}>
+        <Action quiet onPress={() => openLink(supportUrl)}>
           {content.contactLabel}
         </Action>
       </ScrollView>

@@ -11,14 +11,15 @@
     "build": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node24 --charset=utf8 --external:express --external:cors --external:pg --outfile=dist/server.js && node -e \"require('node:fs').cpSync('../../packages/core/data/lessons', 'dist/data/lessons', { recursive: true })\"",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/app.test.ts src/reviews.test.ts src/db/db.test.ts",
+    "test": "node --import tsx --test src/app.test.ts src/reviews.test.ts src/error-log.test.ts src/db/db.test.ts",
     "db:sqlite": "node --disable-warning=ExperimentalWarning --import tsx src/db/cli.ts sqlite",
     "db:verify-sqlite": "node --disable-warning=ExperimentalWarning --import tsx src/db/cli.ts verify-sqlite",
     "db:postgres-sql": "node --disable-warning=ExperimentalWarning --import tsx src/db/cli.ts postgres-sql",
     "db:sync-postgres": "node --disable-warning=ExperimentalWarning --import tsx src/db/cli.ts sync-postgres",
     "db:verify-postgres": "node --disable-warning=ExperimentalWarning --import tsx src/db/cli.ts verify-postgres",
     "db:mobile": "node --disable-warning=ExperimentalWarning --import tsx src/db/cli.ts mobile",
-    "db:postgres-role-sql": "node --disable-warning=ExperimentalWarning --import tsx src/db/cli.ts postgres-role-sql"
+    "db:postgres-role-sql": "node --disable-warning=ExperimentalWarning --import tsx src/db/cli.ts postgres-role-sql",
+    "db:postgres-error-log-sql": "node --disable-warning=ExperimentalWarning --import tsx src/db/cli.ts postgres-error-log-sql"
   },
   "dependencies": {
     "@quran-grammar/core": "*",

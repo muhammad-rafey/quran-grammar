@@ -39,7 +39,8 @@
  * - و/ی (and Latin w/v/y) count as consonants only at the start of a word; inside a word they
  *   are usually long vowels in both spellings (ضمیر zameer, مجرور majroor), so they are dropped.
  * - ھ (do-chashmi he) marks aspiration and is dropped, except کھ → X and گھ → G (so "khana"
- *   meets کھانا and "ghar" meets گھر). Latin bh/jh/chh drop their h the same way.
+ *   meets کھانا and "ghar" meets گھر). Latin bh/chh drop their h the same way; jh is read both
+ *   ways, because it is two letters in مجہول (majhool).
  * - Doubled letters collapse after vowels are removed ("murakkab", "majroor" → mrkb, mjr), and a
  *   word-final h is dropped on both sides when two letters remain: silent ہ/ة ("ishara",
  *   "isharah" and اشارہ → Sr) and the h some spellings leave off ("fiqh"/"fiq" → fk). Short
@@ -145,7 +146,8 @@ const latinDigraphs: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['dh', ['z', 'd', 'dh']],
   ['ph', ['p', 'f']],
   ['bh', ['b']],
-  ['jh', ['j']],
+  // One sound in جھ, two in مجہول (majhool).
+  ['jh', ['j', 'jh']],
   ['ck', ['k']],
 ];
 const latinSingles: Record<string, string> = { q: 'k', c: 'k', x: 'ks' };

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import {
   ActivityIndicator,
+  Appearance,
   I18nManager,
   View,
   useColorScheme,
@@ -38,6 +39,7 @@ import {
   type UiLanguage,
   type UiStrings,
 } from '@quran-grammar/core';
+import { reportError } from '@/state/error-reports';
 import { urduTextStyle } from '@/theme/tokens';
 import { ThemeContext, paletteFor, type Theme } from '@/theme/theme';
 import { physicalRowDirection } from '@/theme/physical-row';
@@ -56,9 +58,26 @@ const fontKeys: Record<FontRole, string> = {
 /** How long the launch screen waits for a saved non-default font before showing the default. */
 const savedFontWait = 1500;
 
+const readSettings = () =>
+  AsyncStorage.multiGet([
+    languageKey,
+    readingLayoutKey,
+    translationKey,
+    fontKeys.quran,
+    fontKeys.urdu,
+    themeKey,
+    textSizeKey,
+  ]);
+/** The settings as the app starts, read while the fonts load; PreferencesProvider takes them once. */
+let launchSettings: ReturnType<typeof readSettings> | null = readSettings();
+launchSettings.catch(() => undefined);
+
 /** How the study screen shows each ayah. Both default to on (the word-by-word grammar layout). */
 export type ReadingLayout = { grammar: boolean; translation: boolean };
-const defaultReadingLayout: ReadingLayout = { grammar: true, translation: true };
+const defaultReadingLayout: ReadingLayout = {
+  grammar: true,
+  translation: true,
+};
 
 function parseReadingLayout(value: string | null): ReadingLayout {
   if (!value) return defaultReadingLayout;
@@ -77,36 +96,39 @@ function parseReadingLayout(value: string | null): ReadingLayout {
 
 /**
  * The font in use for a role: the chosen font once it is loaded. While a newly chosen font loads,
- * the previous font stays in use; if it cannot be loaded, the role default is used instead.
+ * the previous font stays in use; if it cannot be loaded, the role default is used instead, until
+ * a font is chosen again (`choice` counts those).
  */
-function useActiveFont(role: FontRole, id: string) {
+function useActiveFont(role: FontRole, id: string, choice: number) {
   const wanted = resolveFont(role, id);
+  const request = `${wanted.id}:${choice}`;
   const [state, setState] = useState(() => ({
     font: isFontReady(wanted) ? wanted : resolveFont(role, null),
-    failedId: null as string | null,
+    failed: null as string | null,
   }));
   const ready = state.font.id === wanted.id || isFontReady(wanted);
-  const failed = state.failedId === wanted.id;
+  const failed = state.failed === request;
   useEffect(() => {
     // Remember a font that became ready elsewhere (e.g. a Settings preview) as the previous font.
     if (ready) {
-      if (state.font !== wanted) setState({ font: wanted, failedId: null });
+      if (state.font !== wanted) setState({ font: wanted, failed: null });
       return;
     }
     if (failed) return;
     let active = true;
     loadReadingFont(wanted).then(
       () => {
-        if (active) setState({ font: wanted, failedId: null });
+        if (active) setState({ font: wanted, failed: null });
       },
-      () => {
-        if (active) setState({ font: resolveFont(role, null), failedId: wanted.id });
+      (reason: unknown) => {
+        reportError(reason, 'handled', 'font');
+        if (active) setState({ font: resolveFont(role, null), failed: request });
       },
     );
     return () => {
       active = false;
     };
-  }, [role, wanted, ready, failed, state.font]);
+  }, [role, wanted, request, ready, failed, state.font]);
   return {
     font: ready ? wanted : state.font,
     loading: !ready && !failed,
@@ -162,6 +184,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [translationId, updateTranslationId] = useState(() => resolveTranslationId(null));
   const [translationError, setTranslationError] = useState(false);
   const [fontIds, updateFontIds] = useState<Record<FontRole, string>>(defaultFontIds);
+  const [fontChoice, setFontChoice] = useState(0);
   const [fontSaveError, setFontSaveError] = useState(false);
   const [textSizes, updateTextSizes] = useState<TextSizes>(() => parseTextSizes(null));
   const [textSizeError, setTextSizeError] = useState(false);
@@ -175,15 +198,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const layoutRef = useRef(defaultReadingLayout);
   useEffect(() => {
     let active = true;
-    AsyncStorage.multiGet([
-      languageKey,
-      readingLayoutKey,
-      translationKey,
-      fontKeys.quran,
-      fontKeys.urdu,
-      themeKey,
-      textSizeKey,
-    ])
+    const settings = launchSettings ?? readSettings();
+    launchSettings = null;
+    settings
       .then(async (entries) => {
         if (!active) return;
         const saved = new Map(entries);
@@ -211,7 +228,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
           ]);
         }
       })
-      .catch(() => {
+      .catch((reason: unknown) => {
+        reportError(reason, 'handled', 'preferences');
         if (active) setSaveError(true);
       })
       .finally(() => {
@@ -230,7 +248,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     updateLanguage(next);
     try {
       await AsyncStorage.setItem(languageKey, next);
-    } catch {
+    } catch (reason) {
+      reportError(reason, 'handled', 'preferences');
       setSaveError(true);
     } finally {
       pending.current = false;
@@ -245,7 +264,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     setReadingLayoutError(false);
     try {
       await AsyncStorage.setItem(readingLayoutKey, JSON.stringify(next));
-    } catch {
+    } catch (reason) {
+      reportError(reason, 'handled', 'preferences');
       setReadingLayoutError(true);
     }
   }, []);
@@ -256,7 +276,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     setTranslationError(false);
     try {
       await AsyncStorage.setItem(translationKey, next);
-    } catch {
+    } catch (reason) {
+      reportError(reason, 'handled', 'preferences');
       setTranslationError(true);
     }
   }, []);
@@ -264,10 +285,12 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const setFont = useCallback(async (role: FontRole, id: string) => {
     const font = resolveFont(role, id);
     updateFontIds((current) => ({ ...current, [role]: font.id }));
+    setFontChoice((value) => value + 1);
     setFontSaveError(false);
     try {
       await AsyncStorage.setItem(fontKeys[role], font.id);
-    } catch {
+    } catch (reason) {
+      reportError(reason, 'handled', 'preferences');
       setFontSaveError(true);
     }
   }, []);
@@ -282,7 +305,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     setTextSizeError(false);
     try {
       await AsyncStorage.setItem(textSizeKey, serializeTextSizes(next));
-    } catch {
+    } catch (reason) {
+      reportError(reason, 'handled', 'preferences');
       setTextSizeError(true);
     }
   }, []);
@@ -291,7 +315,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     setThemeSaveError(false);
     try {
       await AsyncStorage.setItem(themeKey, next);
-    } catch {
+    } catch (reason) {
+      reportError(reason, 'handled', 'preferences');
       setThemeSaveError(true);
     }
   }, []);
@@ -307,14 +332,19 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }),
     [scheme, colors, themePreference, setThemePreference, themeSaveError],
   );
+  // The parts the phone draws follow the chosen theme too: scroll bars, the sheets with their drag
+  // handle, text menus and Android's navigation bar.
+  useEffect(() => {
+    Appearance.setColorScheme(themePreference === 'system' ? 'unspecified' : themePreference);
+  }, [themePreference]);
   // The root view behind every screen (seen during transitions and behind the keyboard).
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
   }, [colors]);
   const setQuranFont = useCallback((id: string) => setFont('quran', id), [setFont]);
   const setUrduFont = useCallback((id: string) => setFont('urdu', id), [setFont]);
-  const quran = useActiveFont('quran', fontIds.quran);
-  const urdu = useActiveFont('urdu', fontIds.urdu);
+  const quran = useActiveFont('quran', fontIds.quran, fontChoice);
+  const urdu = useActiveFont('urdu', fontIds.urdu, fontChoice);
   const quranFont = quran.font;
   const urduFont = urdu.font;
 
@@ -336,7 +366,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
           ...labelStyle,
           ...(isUrdu
             ? urduTextStyle(urduFont, fontSize, lineHeight ?? 28)
-            : { fontSize, ...(lineHeight === undefined ? null : { lineHeight }) }),
+            : {
+                fontSize,
+                ...(lineHeight === undefined ? null : { lineHeight }),
+              }),
         };
         labelSizes.set(key, style);
       }
@@ -404,7 +437,13 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
   if (!hydrated)
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background, justifyContent: 'center' }}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors.background,
+          justifyContent: 'center',
+        }}
+      >
         <ActivityIndicator color={colors.primary} />
       </View>
     );
@@ -413,6 +452,11 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       <PreferencesContext value={value}>{children}</PreferencesContext>
     </ThemeContext>
   );
+}
+
+/** The interface language, or null outside PreferencesProvider (the error screen can be there). */
+export function useChosenLanguage(): UiLanguage | null {
+  return use(PreferencesContext)?.language ?? null;
 }
 
 export function useInterface() {

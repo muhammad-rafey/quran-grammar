@@ -4,7 +4,7 @@
  */
 import type { GrammarTopicSummary } from '../grammar/types';
 import { joinIndoPak, toResolvedExample, toTopicDetail, toTopicSummary } from '../grammar/resolve';
-import type { PracticeQuestion } from '../practice';
+import { ayahOfWord, withQuestionAyah, type PracticeQuestion } from '../practice';
 import type { ContentRepository, PracticeQuestionFilter, SurahSummary } from '../repository';
 import type { StudyData } from '../types';
 import type { ContentRows, GrammarRows } from './grammar-rows';
@@ -51,6 +51,8 @@ export function contentQueries(dialect: Dialect) {
     topicQuestions: `select id, position, topic_id, kind, prompt_urdu, correct_option_id, explanation_urdu, word_id from ${t('practice_questions')} where topic_id = ${p} order by position`,
     // Options join the word whose id they carry (word options), for toResolvedOption.
     topicOptions: `select o.question_id, o.position, o.id, o.text, o.language, w.arabic as word_arabic, w.arabic_indopak as word_arabic_indopak from ${t('practice_options')} o join ${t('practice_questions')} q on q.id = o.question_id left join ${t('words')} w on w.id = o.id where q.topic_id = ${p} order by q.position, o.position`,
+    // The words of each ayah that a question about a word shows (see withQuestionAyah).
+    topicQuestionAyahWords: `select distinct w.id, w.surah, w.ayah, w.position, w.arabic, w.arabic_indopak from ${t('practice_questions')} q join ${t('words')} x on x.id = q.word_id join ${t('words')} w on w.surah = x.surah and w.ayah = x.ayah where q.topic_id = ${p} and q.kind = 'concept' order by w.surah, w.ayah, w.position`,
     kindQuestions: `select id, position, topic_id, kind, prompt_urdu, correct_option_id, explanation_urdu, word_id from ${t('practice_questions')} where kind = ${p} order by position`,
     kindOptions: `select o.question_id, o.position, o.id, o.text, o.language, w.arabic as word_arabic, w.arabic_indopak as word_arabic_indopak from ${t('practice_options')} o join ${t('practice_questions')} q on q.id = o.question_id left join ${t('words')} w on w.id = o.id where q.kind = ${p} order by q.position, o.position`,
   };
@@ -96,7 +98,21 @@ export function createSqlRepository(executor: SqlExecutor, dialect: Dialect): Co
     const list = await rows<GrammarRows['practice_questions'][number]>(questionSql, [param]);
     if (!list.length) return [];
     const options = await rows<OptionRow>(optionSql, [param]);
-    return rowsToQuestions(list, options);
+    const questions = rowsToQuestions(list, options);
+    if ('set' in filter) return questions;
+    const ayahWords = await rows<{ id: string; arabic: string; arabic_indopak: string | null }>(
+      q.topicQuestionAyahWords,
+      [param],
+    );
+    const ayahs = new Map<string, { id: string; arabic: string; arabicIndoPak: string | null }[]>();
+    for (const { id, arabic, arabic_indopak: arabicIndoPak } of ayahWords) {
+      const words = ayahs.get(ayahOfWord(id));
+      if (words) words.push({ id, arabic, arabicIndoPak });
+      else ayahs.set(ayahOfWord(id), [{ id, arabic, arabicIndoPak }]);
+    }
+    return questions.map((question) =>
+      withQuestionAyah(question, (question.wordId && ayahs.get(ayahOfWord(question.wordId))) || []),
+    );
   }
 
   return {

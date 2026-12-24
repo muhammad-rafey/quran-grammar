@@ -5,6 +5,7 @@ import type {
   PracticeQuestion,
 } from '@quran-grammar/core';
 import { getRepository } from '@/data/repository';
+import { reportError } from '@/state/error-reports';
 import type { CachedContentRepository } from '@/data/content-store';
 import type { PracticeFilter } from '@/data/queries';
 
@@ -40,6 +41,7 @@ function useRepositoryValue<T>(
         (reason: unknown) => {
           if (!current) return;
           console.warn('Content failed to load', reason);
+          reportError(reason, 'handled', 'content');
           setSettled({
             key,
             data: null,

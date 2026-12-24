@@ -16,6 +16,11 @@
  *   the bundled study database: Quranic words and segments plus the "۝ + Urdu digits" ayah-end
  *   marker for `quran`; every Urdu learning field (meanings, explanations, topics, practice) for
  *   `urdu`, including the Quranic words quoted inside it. Re-measure when new Surahs add text.
+ * - `inkPeak`: the ink of the few words that reach higher than `inkTop`. Line heights leave them out.
+ * - `inkSide`: how far ink reaches past either side of a line, over every word of the role's text
+ *   (a pause sign after a word, the top stroke of ک in Nastaliq before one); rounded up. A phone
+ *   draws a text only inside its own box (see apps/mobile/src/components/text.tsx).
+ * - `space`: the width of a space.
  * Line heights derived from them keep marks from clipping (see apps/mobile/src/theme/font-metrics.ts).
  *
  * `scale` matches each font's visual letter size (alef and letter-body height) to the role
@@ -38,6 +43,13 @@ export interface FontMetrics {
   /** Highest / deepest glyph ink (all marks) above / below the baseline in em. */
   readonly inkTop: number;
   readonly inkBottom: number;
+  /** Ink of a few words above `inkTop`, for which the lines are not set further apart. */
+  readonly inkPeak?: number;
+  /** The farthest glyph ink past the left or right end of a line, and the width of a space, in em. */
+  readonly inkSide: number;
+  readonly space: number;
+  /** Quran fonts only: the widest word of the Quran in em, so that a size can be chosen to fit it. */
+  readonly widestWord?: number;
 }
 
 export interface ReadingFont {
@@ -66,6 +78,17 @@ export interface ReadingFont {
   readonly scale: number;
   readonly metrics: FontMetrics;
   /**
+   * The font pulls the letters on both sides of a space together, so its words nearly touch. Its
+   * spaces come from another font: web fonts.css, mobile components/text.tsx.
+   */
+  readonly tightSpaces?: true;
+  /** Apple's text engine leaves this font's ready-made «کیا» blank: see `spellKia`. */
+  readonly appleSkipsKia?: true;
+  /** Letters and signs of quoted Quranic words that the font cannot draw: see `avoidMissing`. */
+  readonly missing?: string;
+  /** Signs that the font prints over each other, and how it draws the same signs: see `drawnSigns`. */
+  readonly signs?: { readonly find: RegExp; readonly draw: string };
+  /**
    * 'OFL-1.1', or 'permission' for a font bundled under the rights holder's written permission
    * (recorded in the license file next to it; see THIRD_PARTY_NOTICES.md).
    */
@@ -76,6 +99,95 @@ export interface ReadingFont {
    */
   readonly coverageNote?: string;
   readonly coverageNoteUrdu?: string;
+}
+
+const kia = /((?:^|[^\p{L}\p{M}]|[ءآأؤإاٱدڈذرڑزژوۓے])\p{M}*[کك][یي])(?=ا)/gu;
+
+/**
+ * Jameel Noori Nastaleeq has one ready-made shape for «کیا», which Apple's text engine cannot draw:
+ * iPhones, iPads and Macs show a gap for it, also inside «لڑکیاں». An invisible joiner after the «ی»,
+ * added only to the text being drawn, makes the font use its separate letters, which look the same.
+ */
+export const spellKia = (text: string) => text.replace(kia, '$1\u200D');
+
+const hamzaPair = /[اوہي]\u0654/g;
+
+/**
+ * The text as a font that cannot draw some of its characters (`ReadingFont.missing`) shows it best:
+ * «ؤ» as one letter instead of «و» and a hamza, and no stretch under a small alif, «هٰذَا» for «هَـٰذَا»,
+ * which would leave a Nastaliq word in pieces. Only for the text being drawn.
+ */
+export function avoidMissing(text: string, missing: string): string {
+  const composed = missing.includes('\u0654')
+    ? text.replace(hamzaPair, (pair) => pair.normalize('NFC'))
+    : text;
+  return missing.includes('\u0640') ? composed.replaceAll('\u0640\u0670', '\u0670') : composed;
+}
+
+/**
+ * Al Qalam has one shape for each group of pause signs with the three dots, in which the dots stand
+ * above the others. It takes the dots last; first, as Quran.com sends them («رَيْبَۛۚۖ», 2:2), they are
+ * printed over the others. Six words with a group that the font lacks stay as they are.
+ */
+const threeDotsLast = { find: /\u06DB([\u0615\u06D6-\u06DA]+)/g, draw: '$1\u06DB' };
+/**
+ * Noto Naskh draws the madd over a small alif only as U+06E4; U+0653, which looks the same, runs
+ * through the alif («يَـٰٓأَيُّهَا», 1,022 words, and as many quoted in the Urdu explanations).
+ */
+const maddOverSmallAlif = { find: /\u0670\u0653/g, draw: '\u0670\u06E4' };
+
+/**
+ * The text with its signs in the order or code in which this font keeps them apart. The reader sees
+ * the same signs. Only for the text being drawn.
+ */
+export const drawnSigns = (text: string, font: Pick<ReadingFont, 'signs'>): string =>
+  font.signs ? text.replace(font.signs.find, font.signs.draw) : text;
+
+const letter = '[\\u0620-\\u064A\\u0671-\\u06D3\\u06D5\\u06E5\\u06E6\\u06EE\\u06EF\\u06FA-\\u06FF]';
+const joinsNoLetterAfter = 'آأؤإاٱةدڈذرڑزژوۀۃےۓءٴۥۦ';
+const joinsNoLetterBefore = 'ءٴۥۦ';
+const letterBefore = new RegExp(`(${letter})\\p{M}*$`, 'u');
+const letterAfter = new RegExp(`^\\p{M}*(${letter})`, 'u');
+const splitters = new Map<string, RegExp>();
+
+/** Finds the letters of `missing`, each with the signs on it, and the signs of `missing`. */
+function missingPieces(missing: string): RegExp {
+  let splitter = splitters.get(missing);
+  if (!splitter) {
+    const signs = missing.replace(/\P{M}/gu, '');
+    const letters = missing.replace(/\p{M}/gu, '');
+    splitter = new RegExp(`(${letters ? `[${letters}]\\p{M}*|` : ''}[${signs}]+)`, 'u');
+    splitters.set(missing, splitter);
+  }
+  return splitter;
+}
+
+/**
+ * Splits a text at the letters and signs its font cannot draw (`ReadingFont.missing`): every second
+ * piece is to be drawn in another font. Left to itself, iOS takes the letter under a missing sign
+ * from another font as well, and the word came apart there: the «م» of «قَوْمًۭا». Invisible joiners
+ * keep the letters on both sides joined.
+ */
+export function splitAtMissing(text: string, missing: string): string[] {
+  const pieces = text.split(missingPieces(missing));
+  let end = 0;
+  const joined = pieces.slice(1).map((_, index) => {
+    end += pieces[index]!.length;
+    // A letter carries far fewer signs than this.
+    const before = letterBefore.exec(text.slice(Math.max(0, end - 9), end))?.[1];
+    const after = letterAfter.exec(text.slice(end, end + 9))?.[1];
+    return (
+      !!before &&
+      !!after &&
+      !joinsNoLetterAfter.includes(before) &&
+      !joinsNoLetterBefore.includes(after)
+    );
+  });
+  return pieces.map((piece, index) =>
+    /\P{M}/u.test(piece)
+      ? `${joined[index - 1] ? '\u200D' : ''}${piece}${joined[index] ? '\u200D' : ''}`
+      : piece,
+  );
 }
 
 export const readingFonts: readonly ReadingFont[] = [
@@ -94,7 +206,15 @@ export const readingFonts: readonly ReadingFont[] = [
     // pause signs after a space («رَيْبَ ۛ», 4,576 words) are drawn on the space up to 1.815em,
     // exactly the ascent, so native line boxes already hold them; they are left out of inkTop
     // because the web scales other fonts' line heights relative to this one.
-    metrics: { ascent: 1.815, descent: 0.634, inkTop: 1.42, inkBottom: 0.95 },
+    metrics: {
+      ascent: 1.815,
+      descent: 0.634,
+      inkTop: 1.42,
+      inkBottom: 0.95,
+      inkSide: 0.25,
+      space: 0.292,
+      widestWord: 4.3,
+    },
     license: 'OFL-1.1',
   },
   {
@@ -116,11 +236,23 @@ export const readingFonts: readonly ReadingFont[] = [
     // hhea line gap is 0. Ink of the Uthmani study text: «فَأُو۟لَـٰٓئِكَ» reaches 1.337em, «وَبِيَعٌۭ»
     // 0.653em below. The IndoPak text it shows instead (Quran.com text_indopak of the same ayahs,
     // 7295 distinct words) stacks higher: «تَمَنّٰٓى» 1.503em, «حَتّٰٓى» 1.493em (99.9% within
-    // 1.382em); 0.62em below. Every word and the "۝ + Urdu digits" ayah-end marker shape without
+    // 1.382em), and seven words with a madd over a shadda and a small alif («فَتَلَقّٰٓى») 1.621em;
+    // 0.62em below. Every word and the "۝ + Urdu digits" ayah-end marker shape without
     // .notdef (the marker's digits are placed inside the circle by the font).
     // The Web version matches the standard one it replaced: same line metrics, space and tallest
     // and deepest ink. It lacks only U+06E5, which the IndoPak text never uses.
-    metrics: { ascent: 1.238, descent: 0.5, inkTop: 1.51, inkBottom: 0.66 },
+    // Pause signs reach 0.59em past the end of a word; a few signs before a word 0.41em.
+    metrics: {
+      ascent: 1.238,
+      descent: 0.5,
+      inkTop: 1.51,
+      inkBottom: 0.66,
+      inkPeak: 1.63,
+      inkSide: 0.6,
+      space: 0.099,
+      widestWord: 4.45,
+    },
+    signs: threeDotsLast,
     license: 'permission',
   },
   {
@@ -134,7 +266,15 @@ export const readingFonts: readonly ReadingFont[] = [
     // General Naskh faces (no IndoPak orthography design): they keep the stored Uthmani text.
     script: 'uthmani',
     scale: 1,
-    metrics: { ascent: 1.343, descent: 0.697, inkTop: 1.588, inkBottom: 1.22 },
+    metrics: {
+      ascent: 1.343,
+      descent: 0.697,
+      inkTop: 1.588,
+      inkBottom: 1.22,
+      inkSide: 0.3,
+      space: 0.269,
+      widestWord: 5.1,
+    },
     license: 'OFL-1.1',
   },
   {
@@ -147,7 +287,17 @@ export const readingFonts: readonly ReadingFont[] = [
     kind: 'naskh',
     script: 'uthmani',
     scale: 1,
-    metrics: { ascent: 1.069, descent: 0.634, inkTop: 1.277, inkBottom: 0.6 },
+    metrics: {
+      ascent: 1.069,
+      descent: 0.634,
+      inkTop: 1.277,
+      inkBottom: 0.6,
+      inkPeak: 1.3,
+      inkSide: 0.1,
+      space: 0.221,
+      widestWord: 4.9,
+    },
+    signs: maddOverSmallAlif,
     license: 'OFL-1.1',
   },
   {
@@ -159,7 +309,17 @@ export const readingFonts: readonly ReadingFont[] = [
     labelUrdu: 'نوٹو نسخ',
     kind: 'naskh',
     scale: 1,
-    metrics: { ascent: 1.069, descent: 0.634, inkTop: 1.277, inkBottom: 0.6 },
+    metrics: {
+      ascent: 1.069,
+      descent: 0.634,
+      inkTop: 1.277,
+      inkBottom: 0.6,
+      inkPeak: 1.3,
+      inkSide: 0.1,
+      space: 0.221,
+      widestWord: 4.9,
+    },
+    signs: maddOverSmallAlif,
     license: 'OFL-1.1',
   },
   {
@@ -174,10 +334,19 @@ export const readingFonts: readonly ReadingFont[] = [
     scale: 0.85,
     // Ink: the Nastaliq cascade of «لَيَجْمَعَنَّكُمْ» reaches 2.72em; ﷺ reaches 1.382em below.
     // 99.9% of words stay within 2.35em / 0.78em.
-    metrics: { ascent: 1.904, descent: 0.596, inkTop: 2.72, inkBottom: 1.382 },
+    // To the side: the stroke of کی reaches 0.38em before the word.
+    metrics: {
+      ascent: 1.904,
+      descent: 0.596,
+      inkTop: 2.72,
+      inkBottom: 1.382,
+      inkSide: 0.4,
+      space: 0.132,
+    },
     license: 'OFL-1.1',
-    // Missing the Quranic marks quoted inside Urdu explanations: U+06DC, U+06DF (1800 uses),
-    // U+06E2 (957), U+06E5 (403), U+06E6 (329), U+06E7 (13), U+06ED (2480).
+    // Missing the Quranic marks quoted inside Urdu explanations, chiefly U+06DF, U+06ED and U+06E2;
+    // the small letters U+06E5 and U+06E6 stand by themselves, so any font may draw them.
+    missing: '\u06D7\u06DA\u06DC\u06DF\u06E2\u06E3\u06E7\u06E8\u06EA\u06EB\u06EC\u06ED',
     coverageNote: 'Some Quranic marks in quoted Arabic words use a fallback font.',
     coverageNoteUrdu:
       'وضاحتوں میں منقول قرآنی الفاظ کی بعض علامتیں متبادل فونٹ میں دکھائی دیتی ہیں۔',
@@ -196,10 +365,21 @@ export const readingFonts: readonly ReadingFont[] = [
     scale: 1.3,
     // Ink: «لِّلْمُحْسِنِينَ» reaches 2.035em, «إِبْرَٰهِـۧمَ» 0.503em below; 99.9% of words stay
     // within 1.692em / 0.459em.
-    metrics: { ascent: 1.255, descent: 0.439, inkTop: 2.035, inkBottom: 0.503 },
+    metrics: {
+      ascent: 1.255,
+      descent: 0.439,
+      inkTop: 2.035,
+      inkBottom: 0.503,
+      inkSide: 0.3,
+      space: 0.195,
+    },
+    tightSpaces: true,
+    appleSkipsKia: true,
     license: 'permission',
     // Missing characters of the Quranic words quoted in Urdu explanations, chiefly alif wasla
-    // U+0671 (42,229 uses), tatweel U+0640, U+06DF, U+06ED, U+06E5, U+06E2, U+06E6 and U+0654.
+    // U+0671, tatweel U+0640, U+06DF, U+06ED, U+06E2 and U+0654; U+06E5 and U+06E6 as above.
+    missing:
+      '\u0671\u0640\u0654\u06D7\u06DA\u06DC\u06DF\u06E0\u06E2\u06E3\u06E7\u06E8\u06EA\u06EB\u06EC\u06ED',
     coverageNote: 'Some letters and marks in quoted Arabic words use a fallback font.',
     coverageNoteUrdu:
       'وضاحتوں میں منقول قرآنی الفاظ کے بعض حروف اور علامتیں متبادل فونٹ میں دکھائی دیتی ہیں۔',
@@ -214,7 +394,14 @@ export const readingFonts: readonly ReadingFont[] = [
     kind: 'naskh',
     // Lateef is drawn small (alef 0.53em vs Naskh 0.67em; letter bodies about two thirds).
     scale: 1.35,
-    metrics: { ascent: 0.946, descent: 0.5, inkTop: 1.154, inkBottom: 0.848 },
+    metrics: {
+      ascent: 0.946,
+      descent: 0.5,
+      inkTop: 1.154,
+      inkBottom: 0.848,
+      inkSide: 0.2,
+      space: 0.151,
+    },
     license: 'OFL-1.1',
   },
   {
@@ -226,7 +413,15 @@ export const readingFonts: readonly ReadingFont[] = [
     labelUrdu: 'شہرزاد نیو',
     kind: 'naskh',
     scale: 1,
-    metrics: { ascent: 1.343, descent: 0.697, inkTop: 1.588, inkBottom: 1.22 },
+    metrics: {
+      ascent: 1.343,
+      descent: 0.697,
+      inkTop: 1.588,
+      inkBottom: 1.22,
+      inkSide: 0.3,
+      space: 0.269,
+      widestWord: 5.1,
+    },
     license: 'OFL-1.1',
   },
 ];
@@ -247,17 +442,28 @@ export function fontsForRole(role: FontRole): readonly ReadingFont[] {
  */
 export function quranText(
   word: { readonly arabic: string; readonly arabicIndoPak?: string },
-  font: Pick<ReadingFont, 'script'>,
+  font: Pick<ReadingFont, 'script' | 'signs'>,
 ): string {
-  return (font.script === 'indopak' && word.arabicIndoPak) || word.arabic;
+  return drawnSigns((font.script === 'indopak' && word.arabicIndoPak) || word.arabic, font);
 }
+
+/** The Corpus's headword without the number by which it tells words of the same spelling apart. */
+export const headword = (lemma: string): string => lemma.replace(/\d+$/, '');
+
+/**
+ * Whether a verb form is an Urdu remark, «مضارع مستعمل نہیں (فعلِ جامد)». It has letters that Arabic
+ * does not use, and belongs in the Urdu font.
+ */
+export const isUrduRemark = (form: string): boolean => /[ٹپچڈڑژکگںہھیے]/.test(form);
 
 /**
  * Pause (waqf) marks that IndoPak fonts draw past the end of their word: they have no advance
  * width, and in Al Qalam Quran Majeed their ink reaches 0.3-0.5em beyond the word (U+0615,
- * U+06D6-U+06DB and the font's private-use waqf glyphs; measured from the font file).
+ * U+06D6-U+06DB, U+06E9, U+06EB and the font's private-use waqf glyphs; measured from the font
+ * file). In some words the last vowel sign comes after the mark.
  */
-const overhangingPauseMark = /[\u0615\u06D6-\u06DB\uE000-\uF8FF]$/;
+const overhangingPauseMark =
+  /[\u0615\u06D6-\u06DB\u06E9\u06EB\uE000-\uF8FF] ?[\u0614\u064B-\u0652]?$/;
 
 /** Al Qalam Quran Majeed's space advance (em); its gaps are counted in these spaces. */
 const indoPakSpace = 0.1;
@@ -280,12 +486,21 @@ export function quranWordGap(previous: string, font: Pick<ReadingFont, 'script'>
 
 /**
  * The width (em) that `quranWordGap` adds to one ordinary space: 0 (Uthmani), 0.2 (IndoPak) or
- * 0.7 (IndoPak, after an overhanging pause mark). On the web, where repeated spaces collapse,
- * render one space with this `word-spacing` instead.
+ * 0.7 (IndoPak, after an overhanging pause mark). On the web, where repeated spaces collapse, one
+ * space has this `word-spacing` instead, and the room for the mark belongs to the word before it
+ * (quranWordEndRoom): the mark then stays in the column at the end of a line.
  */
 export function quranWordGapExtra(previous: string, font: Pick<ReadingFont, 'script'>): number {
   if (font.script !== 'indopak') return 0;
   return overhangingPauseMark.test(previous) ? 0.7 : 0.2;
+}
+
+/**
+ * The room (em) to leave after a word in a box of its own (a word block, a chip, every word on the
+ * web), so that an overhanging pause mark stays inside the box.
+ */
+export function quranWordEndRoom(word: string, font: Pick<ReadingFont, 'script'>): number {
+  return font.script === 'indopak' && overhangingPauseMark.test(word) ? 0.5 : 0;
 }
 
 /**
@@ -315,18 +530,26 @@ export function spaceQuranText(
   before = '',
 ): string {
   if (font.script !== 'indopak') return text;
+  // Three characters are enough to know a pause mark, also with a vowel sign after it.
   return text.replace(/ /g, (_, offset: number) =>
-    quranWordGap(offset > 0 ? text[offset - 1]! : before, font),
+    quranWordGap(offset > 0 ? text.slice(Math.max(0, offset - 3), offset) : before, font),
   );
 }
+
+/** A root, a headword or a verb form in a font. They are Uthmani in every font. */
+export const quranForm = (text: string, font: Pick<ReadingFont, 'script' | 'signs'>): string =>
+  spaceQuranText(drawnSigns(text, font), font);
 
 /** A practice option's text in a font: the IndoPak text of a Quranic word option for an IndoPak font. */
 export function practiceOptionText(
   option: { readonly text: string; readonly textIndoPak?: string },
-  font: Pick<ReadingFont, 'script'>,
+  font: Pick<ReadingFont, 'script' | 'signs'>,
 ): string {
-  return (font.script === 'indopak' && option.textIndoPak) || option.text;
+  return drawnSigns((font.script === 'indopak' && option.textIndoPak) || option.text, font);
 }
+
+/** The space before a pause sign of the Uthmani text («رَيْبَ ۛ»): the sign must not begin a line. */
+const spaceBeforeSign = / +(?=[\u06D6-\u06DC\u06E9])/g;
 
 /**
  * A grammar-topic example's word and ayah in one orthography for a font (see `quranText`): the
@@ -340,11 +563,19 @@ export function exampleQuranText(
     readonly ayahArabic: string;
     readonly ayahArabicIndoPak: string;
   },
-  font: Pick<ReadingFont, 'script'>,
+  font: Pick<ReadingFont, 'script' | 'signs'>,
 ): { readonly word: string; readonly ayah: string } {
-  return font.script === 'indopak' && example.wordArabicIndoPak && example.ayahArabicIndoPak
-    ? { word: example.wordArabicIndoPak, ayah: example.ayahArabicIndoPak }
-    : { word: example.wordArabic, ayah: example.ayahArabic };
+  const [word, ayah] =
+    font.script === 'indopak' && example.wordArabicIndoPak && example.ayahArabicIndoPak
+      ? [example.wordArabicIndoPak, example.ayahArabicIndoPak]
+      : [example.wordArabic, example.ayahArabic];
+  const drawn = (text: string) => {
+    const signs = drawnSigns(text, font);
+    // Al Qalam's no-break space has no width.
+    if (font.script === 'indopak') return signs;
+    return signs.replace(spaceBeforeSign, (spaces) => '\u00A0'.repeat(spaces.length));
+  };
+  return { word: drawn(word), ayah: drawn(ayah) };
 }
 
 /**

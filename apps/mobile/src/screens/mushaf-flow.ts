@@ -22,6 +22,13 @@ export type FlowBlock = {
 export const flowBlockWords = 180;
 
 /**
+ * Words per block for a text enlarged `scale` times, so that a block stays about as tall: iOS keeps
+ * each one as a picture, and 180 words at the largest sizes took 170 MB.
+ */
+export const flowWordsAt = (scale: number) =>
+  Math.round(flowBlockWords / Math.min(2, Math.max(1, scale)) ** 2);
+
+/**
  * Groups a chapter's ayahs into flowing blocks of about `target` words. A block closes once it
  * reaches the target, so a long ayah (2:282, 128 words) is never split; a short tail block is
  * merged into the block before it.
@@ -120,8 +127,8 @@ export function flowBlockText<W>(
   return { pieces, starts };
 }
 
-/** Where an ayah starts in a laid-out block: its line, and whether it starts that line. */
-export type AyahLine = { readonly top: number; readonly bottom: number; readonly atLineStart: boolean };
+/** The line of a laid-out block in which an ayah starts. */
+export type AyahLine = { readonly top: number; readonly bottom: number };
 
 /**
  * The laid-out line holding each character offset, from a Text's onTextLayout lines (whose texts
@@ -140,19 +147,47 @@ export function ayahLines(
       line += 1;
     }
     const current = lines[line];
-    result.push({
-      top: current?.y ?? 0,
-      bottom: current ? current.y + current.height : 0,
-      atLineStart: offset === lineStart,
-    });
+    result.push({ top: current?.y ?? 0, bottom: current ? current.y + current.height : 0 });
   }
   return result;
 }
 
 /**
- * The ayah being read at block-relative height `y` (the viewport top): the ayah that starts the
- * line at `y`, or that line's earlier part. An ayah starting part-way along that line does not
- * count yet. The first ayah when the block's layout is not known.
+ * How much of an ayah (0-1) lies above the block-relative height `y`: nothing while the line it
+ * starts in is there. `end` is the height of the block. The line in which an ayah ends does not
+ * count, because the next one starts in it.
+ */
+export function partAbove(
+  lines: readonly AyahLine[],
+  position: number,
+  end: number,
+  y: number,
+): number {
+  const line = lines[position];
+  const next = lines[position + 1]?.top ?? end;
+  if (!line || y < line.bottom || next <= line.top) return 0;
+  return Math.min(1, (y - line.top) / (next - line.top));
+}
+
+/** The top of the line up to which that part of the ayah goes, also after other line breaks. */
+export function lineAtPart(
+  lines: readonly AyahLine[],
+  position: number,
+  end: number,
+  part: number,
+): number {
+  const line = lines[position];
+  if (!line) return 0;
+  const next = lines[position + 1]?.top ?? end;
+  const height = line.bottom - line.top;
+  return line.top + Math.round((part * (next - line.top)) / height) * height;
+}
+
+/**
+ * The ayah being read at block-relative height `y` (the viewport top): the first ayah that starts in
+ * the line at `y`, else the one that runs through it. An ayah counts from its own line on, also when
+ * it starts part-way along: that line is where a jump to it leads, so the saved place stays put. The
+ * first ayah when the block's layout is not known.
  */
 export function ayahAtOffset(
   ayahs: readonly number[],
@@ -164,7 +199,8 @@ export function ayahAtOffset(
   for (let index = 0; index < ayahs.length && index < lines.length; index += 1) {
     const line = lines[index]!;
     if (line.top > y) break;
-    if (line.atLineStart || line.bottom <= y) found = ayahs[index]!;
+    found = ayahs[index]!;
+    if (line.bottom > y) break;
   }
   return found;
 }

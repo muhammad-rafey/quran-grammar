@@ -1,8 +1,9 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '@/components/app-icon';
+import { Text } from '@/components/text';
 import { useInterface } from '@/state/preferences-provider';
-import { floatingShadow, radius, spacing } from '@/theme/tokens';
+import { floatingShadow, lineEndSlack, radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme';
 
 export type StudyView = 'words' | 'practice' | 'settings';
@@ -17,6 +18,8 @@ export function FloatingNavigation({
   const { ui, labelText, controlRow } = useInterface();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  // Room for the longest name ("Practice Grammar") between two icons.
+  const narrow = useWindowDimensions().width < 380;
   const tabs = [
     { value: 'words', title: ui.study, icon: 'study' },
     { value: 'practice', title: ui.practiceGrammar, icon: 'grammar' },
@@ -28,8 +31,8 @@ export function FloatingNavigation({
       style={{
         position: 'absolute',
         bottom: Math.max(insets.bottom, 12),
-        left: 16,
-        right: 16,
+        left: insets.left + 16,
+        right: insets.right + 16,
         alignItems: 'center',
       }}
     >
@@ -60,7 +63,8 @@ export function FloatingNavigation({
               style={({ pressed }) => ({
                 ...controlRow,
                 minHeight: 50,
-                minWidth: 64,
+                minWidth: narrow && !active ? 48 : 64,
+                flexShrink: active ? 1 : 0,
                 justifyContent: 'center',
                 gap: spacing.sm,
                 paddingHorizontal: active ? spacing.lg : spacing.md,
@@ -75,9 +79,15 @@ export function FloatingNavigation({
               <AppIcon name={tab.icon} color={active ? colors.primary : colors.muted} />
               {active && (
                 <Text
-                  style={[labelText(15), { color: colors.primary, fontWeight: '600' }]}
+                  maxScale={1.15}
+                  numberOfLines={1}
+                  style={[
+                    labelText(15),
+                    { flexShrink: 1, color: colors.primary, fontWeight: '600' },
+                  ]}
                 >
                   {tab.title}
+                  {lineEndSlack}
                 </Text>
               )}
             </Pressable>

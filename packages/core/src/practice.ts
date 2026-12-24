@@ -1,4 +1,6 @@
+import { joinIndoPak } from './grammar/resolve';
 import type { PracticeQuestionKind } from './grammar/types';
+import { stableHash } from './stable-hash';
 
 export interface PracticeOption {
   readonly id: string;
@@ -12,6 +14,14 @@ export interface PracticeOption {
   readonly textIndoPak?: string;
 }
 
+/** An ayah and the word in it that a question asks about, in both orthographies. */
+export interface QuestionAyah {
+  readonly wordArabic: string;
+  readonly wordArabicIndoPak: string;
+  readonly ayahArabic: string;
+  readonly ayahArabicIndoPak: string;
+}
+
 export interface PracticeQuestion {
   readonly id: string;
   readonly promptUrdu: string;
@@ -23,6 +33,8 @@ export interface PracticeQuestion {
   /** Grammar topic (Rule.id) the question practises; null for the Al-Fatihah set. */
   readonly topicId: string | null;
   readonly kind: PracticeQuestionKind;
+  /** Display only, added when content is read (not stored): see `withQuestionAyah`. */
+  readonly ayah?: QuestionAyah;
 }
 
 export type PracticeAnswers = Readonly<Record<string, string>>;
@@ -48,6 +60,49 @@ export function toResolvedOption(
   return textIndoPak
     ? { id: option.id, text: option.text, language: option.language, textIndoPak }
     : { id: option.id, text: option.text, language: option.language };
+}
+
+/** The ayah in which a word stands: «2:255» for «2:255:7». */
+export const ayahOfWord = (wordId: string) => wordId.slice(0, wordId.lastIndexOf(':'));
+
+/**
+ * A question about a word («why is it in the accusative?») with the word's ayah, because the answer
+ * depends on it. Not where the word itself is the answer: the ayah would give it away. The caller
+ * passes the words of that ayah in their order; every repository shapes questions here.
+ */
+export function withQuestionAyah(
+  question: PracticeQuestion,
+  ayahWords: readonly {
+    readonly id: string;
+    readonly arabic: string;
+    readonly arabicIndoPak?: string | null;
+  }[],
+): PracticeQuestion {
+  const word = ayahWords.find((entry) => entry.id === question.wordId);
+  if (question.kind !== 'concept' || !word) return question;
+  return {
+    ...question,
+    ayah: {
+      wordArabic: word.arabic,
+      wordArabicIndoPak: word.arabicIndoPak ?? '',
+      ayahArabic: ayahWords.map((entry) => entry.arabic).join(' '),
+      ayahArabicIndoPak: joinIndoPak(ayahWords.map((entry) => entry.arabicIndoPak)),
+    },
+  };
+}
+
+/**
+ * The options in the order in which a quiz shows them. Their order in the content would give the
+ * answer away: where a question asks for the rule of a word, the right one is nearly always last.
+ * `round` is a random number for each time that the questions are practised.
+ */
+export function shownOptions(
+  { id, options }: PracticeQuestion,
+  round: number,
+): readonly PracticeOption[] {
+  // The option comes first in the text: hashes of texts that differ only at the end are close.
+  const rank = (option: PracticeOption) => stableHash(`${option.id}|${id}|${round}`);
+  return [...options].sort((a, b) => rank(a) - rank(b));
 }
 
 /** Invalid option IDs are not counted as attempts or silently marked incorrect. */

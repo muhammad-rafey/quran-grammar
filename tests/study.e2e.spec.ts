@@ -27,19 +27,25 @@ const withoutMarks = (text: string | null) => (text || '').replace(/[\u064b-\u06
 const preferenceKey = 'quran-grammar.ui-language';
 // The ayah chip opens a dialog with a number search and a grid of ayah buttons.
 const ayahChip = (page: Page, name = 'Select ayah') =>
-  page.getByRole('button', { name, exact: true });
+  page.getByRole('button', { name: new RegExp(`^${name}`) });
 const ayahPicker = (page: Page, name = 'Select ayah') =>
   page.getByRole('dialog', { name, exact: true });
+/** Safari loses a click in the very moment in which the page settles after a jump. */
+async function openAyahs(page: Page, name = 'Select ayah') {
+  const picker = ayahPicker(page, name);
+  await expect(async () => {
+    if (!(await picker.isVisible())) await ayahChip(page, name).click();
+    await expect(picker).toBeVisible({ timeout: 500 });
+  }).toPass();
+  return picker;
+}
 async function chooseAyah(page: Page, number: number | string) {
-  await ayahChip(page).click();
-  const picker = ayahPicker(page);
-  await expect(picker).toBeVisible();
+  const picker = await openAyahs(page);
   await picker.locator(`.ayah-grid [data-ayah="${number}"]`).click();
   await expect(picker).not.toBeVisible();
 }
 async function expectAyahNumbers(page: Page, count: number, name = 'Select ayah') {
-  await ayahChip(page, name).click();
-  await expect(ayahPicker(page, name).locator('.ayah-grid button')).toHaveCount(count);
+  await expect((await openAyahs(page, name)).locator('.ayah-grid button')).toHaveCount(count);
   await page.keyboard.press('Escape');
   await expect(ayahPicker(page, name)).not.toBeVisible();
 }
@@ -48,7 +54,7 @@ async function expectAyahNumbers(page: Page, count: number, name = 'Select ayah'
 test.use({ storageState: { cookies: [], origins: [] } });
 
 async function openFilters(page: Page) {
-  const button = page.getByRole('button', { name: 'Filters', exact: true });
+  const button = page.getByRole('button', { name: /^Filters/ });
   if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
   await expect(page.locator('#filter-panel')).toBeVisible();
 }
@@ -67,7 +73,7 @@ async function openPracticeGrammar(page: Page, nav = 'Practice Grammar') {
   await expect(button).toBeEnabled();
   await button.click();
   await expect(page.locator('.practice-view')).toBeVisible();
-  await expect(page.locator('.lesson-toolbar')).toHaveCount(0);
+  await expect(page.locator('.lesson-toolbar')).toBeHidden();
   await expect(page.locator('.grammar-card, .phrase, .tafsir')).toHaveCount(0);
 }
 
@@ -76,6 +82,9 @@ async function openFatihahPractice(page: Page, nav = 'Practice Grammar') {
   await page.locator('[data-practice="fatihah"]').click();
 }
 
+/** A quiz has no tabs, only this button at its top. */
+const quizBack = (page: Page, name = 'Back') =>
+  page.locator('.quiz-bar').getByRole('button', { name, exact: true });
 const topicDialog = (page: Page) => page.locator('dialog.topic-dialog[open]');
 
 async function expectNoOverflow(page: Page) {
@@ -107,7 +116,7 @@ test('surah and juz catalogs expose available lessons and preserve picker focus'
       requestedSurahs.push(new URL(request.url()).pathname);
   });
   await loadStudy(page);
-  const trigger = page.getByRole('button', { name: 'Select surah', exact: true });
+  const trigger = page.getByRole('button', { name: /^Select surah/ });
   await trigger.focus();
   await page.keyboard.press('Enter');
   const catalog = page.getByRole('dialog', { name: 'Select surah', exact: true });
@@ -130,7 +139,7 @@ test('surah and juz catalogs expose available lessons and preserve picker focus'
   await expect(catalog.locator('[data-surah="3"]')).toContainText('آل عمران');
   await expect(catalog.locator('[data-surah="114"]')).toContainText('An-Nas');
   await expect(
-    page.getByRole('button', { name: 'Select ayah', includeHidden: true }),
+    page.getByRole('button', { name: /^Select ayah/, includeHidden: true }),
   ).toHaveAttribute('data-ayah', '1');
   for (let index = 0; index < 7; index++) {
     await page.keyboard.press('Tab');
@@ -154,19 +163,24 @@ test('surah and juz catalogs expose available lessons and preserve picker focus'
   await expect(juz.locator('[data-juz]', { hasText: 'Partial preview' })).toHaveCount(0);
   await expect(juz).not.toContainText('Available');
   await expect(juz.locator('[data-juz="1"]')).toContainText('Al-Fatihah · Al-Baqarah');
-  // Juz 1 holds Al-Fatihah and Al-Baqarah 1–141, so it lists its chapters first.
-  await juz.locator('[data-juz="1"]').click();
+  // The reader's juz is open and lists its chapters: Al-Fatihah and Al-Baqarah 1–141.
+  const juzRow = juz.locator('[data-juz="1"]');
+  await expect(juzRow).toHaveAttribute('aria-expanded', 'true');
   await expect(juz.locator('[data-surah]')).toHaveCount(2);
+  await juzRow.click();
+  await expect(juzRow).toHaveAttribute('aria-expanded', 'false');
+  await expect(juz.locator('[data-surah]')).toHaveCount(0);
+  await juzRow.click();
   await juz.locator('[data-surah="1"]').click();
   await expect(juz).not.toBeVisible();
-  await expect(page.getByRole('button', { name: 'Select juz', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Select juz/ })).toBeFocused();
   await expect(page.locator('.collection-trigger')).toContainText('Juz 1');
   await expect(page.locator('.quran-word')).toHaveCount(29);
   expect(requestedSurahs.length).toBeGreaterThan(0);
   expect(requestedSurahs.every((path) => path === '/api/v1/surahs/1')).toBe(true);
 });
 
-test('ayah selector follows selection, jumps to ayahs and resets with the collection', async ({
+test('ayah selector follows selection, jumps to ayahs and keeps its place between the tabs', async ({
   page,
 }) => {
   await loadStudy(page);
@@ -186,19 +200,22 @@ test('ayah selector follows selection, jumps to ayahs and resets with the collec
   await openPracticeGrammar(page);
   await expect(selector).toHaveCount(0);
   await page.getByRole('button', { name: 'Study', exact: true }).click();
-  await expect(selector).toHaveAttribute('data-ayah', '1');
+  await expect(selector).toHaveAttribute('data-ayah', '5');
   await chooseAyah(page, '6');
   await expect(page.locator('#ayah-6')).toBeInViewport();
-  await page.getByRole('button', { name: 'Select surah', exact: true }).click();
+  await page.getByRole('button', { name: /^Select surah/ }).click();
   await page.locator('[data-surah="1"]').click();
   await expect(selector).toHaveAttribute('data-ayah', '1');
   await expect(page.locator('#ayah-1')).toBeInViewport();
   await word(page, '1:5:2').click();
+  const readingY = await page.evaluate(() => scrollY);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
   await page.getByRole('button', { name: 'Study', exact: true }).click();
-  await expect(selector).toHaveAttribute('data-ayah', '1');
-  await expect(word(page, '1:1:1')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page).toHaveURL(/word=1%3A1%3A1/);
+  await expect(selector).toHaveAttribute('data-ayah', '5');
+  await expect(word(page, '1:5:2')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/word=1%3A5%3A2/);
+  expect(Math.abs((await page.evaluate(() => scrollY)) - readingY)).toBeLessThan(2);
 });
 
 test('practice explains mistakes, grades three questions and resets the score', async ({
@@ -207,12 +224,19 @@ test('practice explains mistakes, grades three questions and resets the score', 
   await loadStudy(page);
   await openFatihahPractice(page);
   const practice = page.getByRole('region', { name: 'Quick practice', exact: true });
-  await expect(practice.locator('.practice-count')).toHaveText('1 / 3');
+  await expect(practice.locator('.practice-count')).toHaveText('Question 1 of 3');
   await expect(practice.getByRole('button', { name: 'Check answer', exact: true })).toBeDisabled();
+  const endOf = async (name: string) => {
+    const box = (await practice.getByRole('button', { name, exact: true }).boundingBox())!;
+    return Math.round(box.x + box.width);
+  };
+  const checkAnswerEnd = await endOf('Check answer');
   await practice.locator('[data-answer="1:2:1"]').focus();
   await page.keyboard.press('Enter');
   await practice.getByRole('button', { name: 'Check answer', exact: true }).click();
   await expect(practice.getByRole('status')).toContainText('Not quite');
+  // It takes the place of "Check answer", so a second click there does not open the word study.
+  expect(await endOf('Next question')).toBe(checkAnswerEnd);
   await expect(practice.locator('.practice-feedback p')).not.toBeEmpty();
   await expect(practice.locator('[data-answer="1:5:2"]')).toHaveClass(/correct/);
   await expect(practice.locator('[data-answer]:disabled')).toHaveCount(3);
@@ -231,7 +255,7 @@ test('practice explains mistakes, grades three questions and resets the score', 
   await practice.getByRole('button', { name: 'Next question', exact: true }).click();
   await practice.locator('[data-answer="hmd"]').click();
   await practice.getByRole('button', { name: 'Check answer', exact: true }).click();
-  await practice.getByRole('button', { name: 'Practice complete', exact: true }).click();
+  await practice.getByRole('button', { name: 'See result', exact: true }).click();
   await expect(
     practice.getByRole('heading', { name: 'Practice complete', exact: true }),
   ).toBeFocused();
@@ -243,7 +267,7 @@ test('practice explains mistakes, grades three questions and resets the score', 
       page.evaluate(() => !!document.activeElement?.closest('.practice-prompt, .practice-options')),
     )
     .toBe(true);
-  await expect(practice.locator('.practice-count')).toHaveText('1 / 3');
+  await expect(practice.locator('.practice-count')).toHaveText('Question 1 of 3');
   await expect(practice.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
   await expect(practice.locator('[data-answer][aria-pressed="true"]')).toHaveCount(0);
   for (const [index, answer] of ['1:5:2', 'imperative', 'abd'].entries()) {
@@ -251,13 +275,13 @@ test('practice explains mistakes, grades three questions and resets the score', 
     await practice.getByRole('button', { name: 'Check answer', exact: true }).click();
     await practice
       .getByRole('button', {
-        name: index === 2 ? 'Practice complete' : 'Next question',
+        name: index === 2 ? 'See result' : 'Next question',
         exact: true,
       })
       .click();
   }
   await expect(practice.getByRole('status')).toContainText('Correct answers: 3 / 3');
-  await practice.getByRole('button', { name: 'Back', exact: true }).first().click();
+  await quizBack(page).click();
   await expect(page.locator('[data-practice="fatihah"]')).toBeFocused();
 });
 
@@ -280,9 +304,8 @@ test('practice grammar lists searchable topics and runs a topic quiz', async ({ 
   await search.fill(english);
   await expect(items).not.toHaveCount(total);
   await expect(items.first().locator('.topic-english')).toHaveText(english);
-  await expect(page.locator('[data-practice="fatihah"]')).toHaveCount(0);
   await search.fill('zzzz-no-such-topic');
-  await expect(page.locator('.topic-empty')).toHaveText('No matching words');
+  await expect(page.locator('.topic-empty')).toHaveText('No matching topics');
   await page.getByRole('button', { name: 'Clear search' }).click();
   await expect(items).toHaveCount(total);
 
@@ -291,7 +314,7 @@ test('practice grammar lists searchable topics and runs a topic quiz', async ({ 
   const quiz = page.locator('.practice-card');
   await expect(quiz).toBeVisible();
   const count = (await quiz.locator('.practice-count').textContent())!;
-  const questions = Number(count.split('/')[1]!.trim());
+  const questions = Number(/^Question 1 of (\d+)$/.exec(count)![1]);
   expect(questions).toBeGreaterThanOrEqual(3);
   await expect(quiz.locator('.practice-prompt')).toHaveAttribute('dir', 'rtl');
   for (const option of await quiz.locator('[data-answer][lang="ar"]').all())
@@ -310,7 +333,7 @@ test('practice grammar lists searchable topics and runs a topic quiz', async ({ 
       await expect(quiz.locator('.practice-option.incorrect')).toHaveAttribute('data-answer', picked!);
     await quiz
       .getByRole('button', {
-        name: index === questions - 1 ? 'Practice complete' : 'Next question',
+        name: index === questions - 1 ? 'See result' : 'Next question',
         exact: true,
       })
       .click();
@@ -318,8 +341,8 @@ test('practice grammar lists searchable topics and runs a topic quiz', async ({ 
   await expect(quiz.getByRole('status')).toContainText(`Correct answers: `);
   await expect(quiz.getByRole('status')).toContainText(`/ ${questions}`);
   await quiz.getByRole('button', { name: 'Practice again', exact: true }).click();
-  await expect(quiz.locator('.practice-count')).toHaveText(`1 / ${questions}`);
-  await quiz.getByRole('button', { name: 'Back', exact: true }).first().click();
+  await expect(quiz.locator('.practice-count')).toHaveText(`Question 1 of ${questions}`);
+  await quizBack(page).click();
   await expect(page.locator(`[data-practice="${topicId}"]`)).toBeFocused();
   await expectNoOverflow(page);
   expect(errors).toEqual([]);
@@ -361,12 +384,10 @@ test('a word rule opens its topic dialog, examples navigate and practice opens t
   await topicDialog(page).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(topicDialog(page)).toHaveCount(0);
   await rule.click();
-  const example = topicDialog(page).locator('[data-example-word], .topic-reference').last();
+  const example = topicDialog(page).locator('[data-example]').last();
   await expect(example).toBeVisible();
-  const target =
-    (await example.getAttribute('data-example-word')) ||
-    (await example.locator('xpath=ancestor::li[1]').getAttribute('data-example'))!;
-  await example.click();
+  const target = (await example.getAttribute('data-example'))!;
+  await example.getByRole('button').click();
   await expect(topicDialog(page)).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`word=${encodeURIComponent(target)}`));
   await expect(word(page, target)).toHaveAttribute('aria-pressed', 'true');
@@ -375,13 +396,17 @@ test('a word rule opens its topic dialog, examples navigate and practice opens t
   // Practice this topic opens the topic quiz in Practice Grammar.
   await detail(page).locator('.grammar-rule').first().click();
   const topicTitle = (await topicDialog(page).locator('.topic-english').textContent())!;
-  await topicDialog(page).getByRole('button', { name: 'Practice this topic', exact: true }).click();
+  const practise = topicDialog(page).getByRole('button', {
+    name: /^Practice this topic · \d+ questions$/,
+  });
+  await expect(practise).toHaveCount(2);
+  await practise.last().click();
   await expect(topicDialog(page)).toHaveCount(0);
   await expect(page.locator('.bottom-nav button.active')).toHaveText('Practice Grammar');
   await expect(page.getByRole('region', { name: topicTitle, exact: true })).toBeVisible();
   await expect(page.locator('.practice-card .practice-prompt')).toBeFocused();
   // Back returns to the topic dialog that opened the quiz, over the study view.
-  await page.locator('.practice-card').getByRole('button', { name: 'Back', exact: true }).first().click();
+  await quizBack(page).click();
   await expect(topicDialog(page).locator('.topic-english')).toHaveText(topicTitle);
   await expect(page.locator('.bottom-nav button.active')).toHaveText('Study');
   await topicDialog(page).getByRole('button', { name: 'Close', exact: true }).click();
@@ -410,31 +435,34 @@ test('all verses and words retain root meanings and the four verb paradigms', as
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(page.locator('.ayah-number')).toHaveText(['1', '2', '3', '4', '5', '6', '7']);
   await expect(detail(page).locator('.detail-navigation')).toContainText('1 / 29');
-  await expect(page.getByRole('button', { name: 'Filters', exact: true })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: /^Filters/ })).toHaveAttribute(
     'aria-expanded',
     'false',
   );
-  await expect(page.locator('#filter-panel, .meaning-toggle, .ayah-nav')).toHaveCount(0);
+  await expect(page.locator('#filter-panel, .switch-row, .ayah-nav')).toHaveCount(0);
   const ids = await page
     .locator('.quran-word')
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-word-id')!));
   expect(new Set(ids).size).toBe(29);
   const roots = new Set<string>();
   const rules = new Set<string>();
+  const rootSection = detail(page).locator('.root-section');
   for (const id of ids) {
     const button = word(page, id);
     const arabic = await button.locator('.arabic').textContent();
     await button.click();
     await expect(detail(page).locator('#detail-title')).toHaveText(arabic!);
     await expect(button).toHaveAttribute('aria-pressed', 'true');
-    const root = await detail(page).locator('.root-pair strong').first().textContent();
-    if (root !== '—') {
-      roots.add(root!);
-      await expect(detail(page).locator('.root-meaning > p').first()).not.toBeEmpty();
+    // A word without a root says so.
+    const root = rootSection.locator('.root-letters');
+    if (await root.count()) {
+      roots.add((await root.textContent())!);
+      await expect(rootSection.locator('.root-meaning > p').first()).not.toBeEmpty();
     } else {
-      await expect(detail(page).locator('.root-meaning')).toHaveCount(0);
+      await expect(rootSection).toContainText('No root is assigned');
+      await expect(rootSection.locator('.root-meaning')).toHaveCount(0);
     }
-    for (const title of await detail(page).locator('.grammar-rule-title').allTextContents())
+    for (const title of await detail(page).locator('.grammar-rule').allTextContents())
       rules.add(title);
   }
   expect(roots.size).toBe(18);
@@ -462,9 +490,14 @@ test('segments, related words, rules and bounded word navigation work', async ({
   await expect(
     detail(page).getByRole('button', { name: 'Previous word', exact: true }),
   ).toBeDisabled();
-  await detail(page).locator('[data-segment="0"]').click();
-  await expect(detail(page).locator('.segment-explanation')).toBeVisible();
+  // The first part is explained at once; another one on request.
+  const explanation = detail(page).locator('.segment-explanation strong');
+  const role = (index: number) => lesson(1).words[0]!.segments[index]!.roleUrdu;
   await expect(detail(page).locator('[data-segment="0"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(explanation).toHaveText(role(0));
+  await detail(page).locator('[data-segment="1"]').click();
+  await expect(detail(page).locator('[data-segment="1"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(explanation).toHaveText(role(1));
   const rule = detail(page).locator('.grammar-rule').first();
   await expect(rule).toHaveAttribute('aria-haspopup', 'dialog');
   await rule.click();
@@ -472,7 +505,7 @@ test('segments, related words, rules and bounded word navigation work', async ({
   await page.keyboard.press('Escape');
   await expect(rule).toBeFocused();
   await word(page, '1:1:3').click();
-  await expect(detail(page).locator('.segment-explanation')).toHaveCount(0);
+  await expect(detail(page).locator('[data-segment="0"]')).toHaveAttribute('aria-pressed', 'true');
   await detail(page).locator('[data-related-word="1:3:1"]').click();
   await expect(word(page, '1:3:1')).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/word=1%3A3%3A1/);
@@ -485,7 +518,7 @@ test('segments, related words, rules and bounded word navigation work', async ({
 test('filters and meaning toggle preserve verses while search UI is removed', async ({ page }) => {
   await loadStudy(page);
   await expect(page.getByRole('searchbox')).toHaveCount(0);
-  const picker = page.getByRole('button', { name: 'Select surah', exact: true });
+  const picker = page.getByRole('button', { name: /^Select surah/ });
   await picker.focus();
   await page.keyboard.press('/');
   await expect(picker).toBeFocused();
@@ -493,21 +526,28 @@ test('filters and meaning toggle preserve verses while search UI is removed', as
   await page.locator('[data-pos="verb"]').click();
   await expect(page.locator('.quran-word.matched')).toHaveCount(4);
   await expect(page.locator('.filter-feedback')).toContainText('4 matches');
-  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await page.getByRole('button', { name: /^Filters/ }).click();
   await expect(page.locator('#filter-panel')).toHaveCount(0);
+  // The closed panel leaves a line that says what is filtered and can end it.
+  await expect(page.locator('.filter-summary')).toContainText('4 matches');
   await expect(page.locator('.quran-word.matched')).toHaveCount(4);
+  await page.locator('.filter-summary').getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(page.locator('.filter-summary, .quran-word.matched')).toHaveCount(0);
   await openFilters(page);
+  await expect(page.getByRole('button', { name: 'Reset', exact: true })).toHaveCount(0);
+  await page.locator('[data-pos="verb"]').click();
   await expect(page.locator('.quran-word')).toHaveCount(29);
   await expect(page.locator('.ayah')).toHaveCount(7);
   await page.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(page.locator('[data-pos="all"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.filter-feedback')).toHaveCount(0);
-  await page.locator('.meaning-toggle').click();
-  await expect(page.getByRole('checkbox', { name: 'Show word meanings' })).not.toBeChecked();
+  await expect(page.locator('.filter-feedback')).toBeEmpty();
+  const meanings = page.getByRole('switch', { name: 'Word meanings' });
+  await page.locator('.filter-panel .switch-row').click();
+  await expect(meanings).not.toBeChecked();
   await expect(page.locator('.word-meaning')).toHaveCount(0);
   await expect(page.locator('.ayah-translation')).toHaveCount(7);
-  await page.locator('.meaning-toggle').click();
-  await expect(page.getByRole('checkbox', { name: 'Show word meanings' })).toBeChecked();
+  await page.locator('.filter-panel .switch-row').click();
+  await expect(meanings).toBeChecked();
   await expect(page.locator('.word-meaning')).toHaveCount(29);
 });
 
@@ -579,7 +619,7 @@ test('ayah picker searches numbers, jumps from the grid or Enter and closes with
   await expect(chip).toContainText('123');
   await expect(page.locator('#ayah-123')).toBeInViewport();
   await expect(word(page, '4:123:1')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page).toHaveURL(/word=4%3A123%3A1/);
+  await expect(page).toHaveURL(/#surah=4&ayah=123$/);
 
   // Reopening clears the search and scrolls the current ayah into view.
   await chip.click();
@@ -632,13 +672,18 @@ for (const width of [320, 390, 768, 1280]) {
       ['آیت منتخب کریں', 'آیت نمبر پر جائیں'],
     ]) {
       if (chipName !== 'Select ayah') {
-        await page.getByRole('button', { name: 'Settings', exact: true }).click();
-        await page.getByRole('button', { name: 'اردو', exact: true }).click();
+        const urdu = page
+          .locator('.settings-view')
+          .getByRole('button', { name: 'اردو', exact: true });
+        // Safari moves the page once more after the jump: a click in that moment reaches nothing.
+        await expect(async () => {
+          await page.locator('.bottom-nav button').last().click();
+          await expect(urdu).toBeVisible({ timeout: 500 });
+        }).toPass();
+        await urdu.click();
         await page.locator('.bottom-nav button').first().click();
       }
-      await ayahChip(page, chipName).click();
-      const picker = ayahPicker(page, chipName);
-      await expect(picker).toBeVisible();
+      const picker = await openAyahs(page, chipName);
       await expect(picker.getByRole('textbox', { name: searchName })).toBeFocused();
       await expectNoOverflow(page);
       const box = (await picker.boundingBox())!;
@@ -688,6 +733,104 @@ test('API failure is recoverable by the retry control', async ({ page }) => {
   await page.unroute('**/api/v1/surahs/1');
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('.quran-word')).toHaveCount(29);
+  // The button is gone; the keyboard continues at the content, not at the top of the page.
+  await expect(page.locator('#main')).toBeFocused();
+});
+
+test('the page title, heading, skip link and surah button say where the reader is', async ({
+  page,
+}) => {
+  await loadStudy(page);
+  const nav = (name: string) =>
+    page.locator('.bottom-nav').getByRole('button', { name, exact: true }).click();
+  const expectTitle = async (name: string) => {
+    await expect(page).toHaveTitle(`${name} · Quran Grammar`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+  };
+  await expectTitle('Al-Fatihah');
+  await expect(page.getByRole('button', { name: 'Select surah, Surah Al-Fatihah' })).toBeVisible();
+  await nav('Practice Grammar');
+  await expectTitle('Practice Grammar');
+  await nav('Settings');
+  await expectTitle('Settings');
+  await page.getByRole('link', { name: 'Skip to content', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main')).toBeFocused();
+});
+
+test.describe('on a touch phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('the pickers keep the keyboard closed and their search field in place', async ({ page }) => {
+    await page.goto('/#surah=55');
+    await expect(page.locator('.quran-word')).toHaveCount(351);
+    await page.evaluate(() => document.fonts.ready);
+    for (const [name, field, query, rows] of [
+      ['Select surah', 'searchbox', '36', '[data-surah]'],
+      ['Select ayah', 'textbox', '55', '[data-ayah]'],
+    ] as const) {
+      await page.getByRole('button', { name: new RegExp(`^${name}`) }).tap();
+      const picker = page.getByRole('dialog', { name, exact: true });
+      const search = picker.getByRole(field);
+      await expect(picker).toBeVisible();
+      await expect(search).not.toBeFocused();
+      const place = (await search.boundingBox())!;
+      await search.fill(query);
+      await expect(picker.locator(rows)).toHaveCount(1);
+      expect((await search.boundingBox())!.y).toBeCloseTo(place.y, 0);
+      await page.keyboard.press('Escape');
+      if (await picker.isVisible()) await page.keyboard.press('Escape');
+      await expect(picker).not.toBeVisible();
+    }
+  });
+});
+
+for (const [width, height] of [
+  [390, 844],
+  [360, 640],
+] as const) {
+  test(`a checked answer shows its explanation and Next without scrolling at ${width}×${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await loadStudy(page);
+    await openPracticeGrammar(page);
+    // Four options and an explanation: the tallest kind of question.
+    await page.locator('[data-practice="genitive"]').click();
+    const practice = page.locator('.practice-card');
+    for (let question = 0; question < 3; question += 1) {
+      // A question starts at the top; choosing an answer brings the button into view.
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      await practice.locator('[data-answer]').first().click();
+      const check = practice.getByRole('button', { name: 'Check answer', exact: true });
+      await expect
+        .poll(async () => {
+          const box = (await check.boundingBox())!;
+          return box.y >= 0 && box.y + box.height <= height;
+        })
+        .toBe(true);
+      await check.click();
+      const next = practice.getByRole('button', { name: 'Next question', exact: true });
+      await expect(practice.locator('.practice-feedback')).toBeFocused();
+      for (const part of [practice.locator('.practice-feedback'), next]) {
+        const box = (await part.boundingBox())!;
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height).toBeLessThanOrEqual(height);
+      }
+      await next.click();
+    }
+  });
+}
+
+test('the longest word meaning wraps inside its card on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/#word=3%3A125%3A15');
+  await expect(page.locator('.word-sheet[open]')).toBeVisible({ timeout: 20000 });
+  await page.keyboard.press('Escape');
+  const card = word(page, '3:125:15');
+  await expect(card).toBeInViewport();
+  expect(await card.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await expectNoOverflow(page);
 });
 
 for (const width of [390, 1440]) {
@@ -696,12 +839,16 @@ for (const width of [390, 1440]) {
     await page.goto('/#surah=105&ayah=4');
     const selector = ayahChip(page);
     await expect(page.locator('.quran-word')).toHaveCount(23);
-    await expect(word(page, '105:4:1')).toHaveAttribute('aria-pressed', 'true');
+    // The word panel shows the first word. Where words open in a sheet, none is marked yet.
+    const marked = String(width === 1440);
+    await expect(word(page, '105:4:1')).toHaveAttribute('aria-pressed', marked);
     await expect(selector).toHaveAttribute('data-ayah', '4');
     await expect(page.locator('#ayah-4')).toBeInViewport();
     await expect(page.locator('.word-sheet[open]')).toHaveCount(0);
-    await page.evaluate(() => { location.hash = 'surah=105&ayah=2'; });
-    await expect(word(page, '105:2:1')).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate(() => {
+      location.hash = 'surah=105&ayah=2';
+    });
+    await expect(word(page, '105:2:1')).toHaveAttribute('aria-pressed', marked);
     await expect(selector).toHaveAttribute('data-ayah', '2');
     await expect(page.locator('#ayah-2')).toBeInViewport();
   });
@@ -730,13 +877,13 @@ for (const width of [320, 390, 768]) {
     const lastTranslation = await page.locator('#ayah-7 .ayah-translation').boundingBox();
     const navBox = await page.locator('.bottom-nav').boundingBox();
     expect(lastTranslation!.y + lastTranslation!.height).toBeLessThanOrEqual(navBox!.y - 8);
-    await page.getByRole('button', { name: 'Select surah', exact: true }).click();
+    await page.getByRole('button', { name: /^Select surah/ }).click();
     const picker = page.getByRole('dialog', { name: 'Select surah', exact: true });
     await expect(picker).toBeVisible();
     await expectNoOverflow(page);
     await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('hidden');
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: 'Select surah', exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: /^Select surah/ })).toBeFocused();
     const ayahSelect = ayahChip(page);
     await ayahSelect.focus();
     await chooseAyah(page, '5');
@@ -744,7 +891,7 @@ for (const width of [320, 390, 768]) {
     await expect(page.locator('.word-sheet')).not.toBeVisible();
     await openFilters(page);
     await expectNoOverflow(page);
-    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    await page.getByRole('button', { name: /^Filters/ }).click();
     const trigger = word(page, '1:5:2');
     await trigger.scrollIntoViewIfNeeded();
     const readingY = await page.evaluate(() => scrollY);
@@ -768,7 +915,8 @@ for (const width of [320, 390, 768]) {
       .toBe(0);
     await page.keyboard.press('Escape');
     await expect(sheet).not.toBeVisible();
-    await expect(trigger).toBeFocused();
+    // The reader continues at the word the sheet showed last; it is on screen, so nothing moves.
+    await expect(word(page, '1:5:3')).toBeFocused();
     await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('');
     expect(Math.abs((await page.evaluate(() => scrollY)) - readingY)).toBeLessThan(2);
     await trigger.click();
@@ -795,14 +943,16 @@ for (const width of [320, 390, 768]) {
     await expect(sheet).not.toBeVisible();
     await openFatihahPractice(page);
     await expect(page.locator('.practice-card')).toBeVisible();
+    await expect(page.locator('.bottom-nav')).toBeHidden();
     await expectNoOverflow(page);
+    await quizBack(page).click();
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expectNoOverflow(page);
     await expectFloatingNavigation(page);
-    await page.getByRole('button', { name: 'اردو', exact: true }).click();
+    await page.locator('.settings-view').getByRole('button', { name: 'اردو', exact: true }).click();
     await expectNoOverflow(page);
     await page.getByRole('button', { name: 'مطالعہ', exact: true }).click();
-    await page.getByRole('button', { name: 'فلٹر', exact: true }).click();
+    await page.getByRole('button', { name: /^فلٹر/ }).click();
     await expect(page.locator('#filter-panel')).toBeVisible();
     await expectNoOverflow(page);
   });
@@ -834,16 +984,22 @@ test('interface language persists while Arabic text and Urdu study content stay 
   const translations = await page.locator('.ayah-translation').allTextContents();
   const rootMeaning = await detail(page).locator('.root-meaning p').allTextContents();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'English', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await page.getByRole('button', { name: 'اردو', exact: true }).click();
-  await expect(page.locator('.bottom-nav button')).toHaveText(['مطالعہ', 'گرامر کی مشق', 'ترتیبات']);
+  await expect(
+    page.locator('.settings-view').getByRole('button', { name: 'English', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.settings-view').getByRole('button', { name: 'اردو', exact: true }).click();
+  await expect(page.locator('.bottom-nav button')).toHaveText([
+    'مطالعہ',
+    'گرامر کی مشق',
+    'ترتیبات',
+  ]);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ur');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   expect(await page.evaluate((key) => localStorage.getItem(key), preferenceKey)).toBe('ur');
+  // A reload stays where the reader is.
   await page.reload();
+  await expect(page.locator('.settings-view')).toBeVisible();
+  await page.getByRole('button', { name: 'مطالعہ', exact: true }).click();
   await expect(page.locator('.quran-word')).toHaveCount(29);
   await expect(page.locator('.ayah-number')).toHaveText(['۱', '۲', '۳', '۴', '۵', '۶', '۷']);
   await expect(detail(page).locator('.detail-navigation')).toContainText('۱ / ۲۹');
@@ -852,7 +1008,7 @@ test('interface language persists while Arabic text and Urdu study content stay 
   expect(await page.locator('.word-meaning').allTextContents()).toEqual(meanings);
   expect(await page.locator('.ayah-translation').allTextContents()).toEqual(translations);
   expect(await detail(page).locator('.root-meaning p').allTextContents()).toEqual(rootMeaning);
-  await page.getByRole('button', { name: 'فلٹر', exact: true }).click();
+  await page.getByRole('button', { name: /^فلٹر/ }).click();
   await page.locator('[data-pos="verb"]').click();
   await expect(page.locator('.filter-feedback')).toContainText('۴ نتائج');
   await ayahChip(page, 'آیت منتخب کریں').click();
@@ -864,21 +1020,26 @@ test('interface language persists while Arabic text and Urdu study content stay 
     ['۱', '۲', '۳', '۴', '۵', '۶', '۷'],
   );
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'سورت منتخب کریں', exact: true }).click();
+  await page.getByRole('button', { name: /^سورت منتخب کریں/ }).click();
   await expect(page.locator('[data-surah="1"]')).toContainText('الفاتحة');
   await expect(page.locator('[data-surah="3"]')).toContainText('۲۰۰ آیات');
   await expect(page.locator('.catalog-dialog')).not.toContainText('دستیاب');
   await page.keyboard.press('Escape');
   await openFatihahPractice(page, 'گرامر کی مشق');
   const practice = page.getByRole('region', { name: 'مختصر مشق', exact: true });
-  await expect(practice.locator('.practice-count')).toHaveText('۱ / ۳');
+  await expect(practice.locator('.practice-count')).toHaveText('سوال ۱ از ۳');
   await practice.locator('[data-answer="1:5:2"]').click();
   await practice.getByRole('button', { name: 'جواب دیکھیں', exact: true }).click();
   await expect(practice.getByRole('status')).toContainText('درست جواب');
+  await quizBack(page, 'واپس').click();
   await page.getByRole('button', { name: 'ترتیبات', exact: true }).click();
-  await page.getByRole('button', { name: 'English', exact: true }).click();
+  await page
+    .locator('.settings-view')
+    .getByRole('button', { name: 'English', exact: true })
+    .click();
   await page.reload();
   await expect(page.locator('.bottom-nav button')).toHaveText(navLabels);
+  await page.getByRole('button', { name: 'Study', exact: true }).click();
   await expect(page.locator('.ayah-number')).toHaveText(['1', '2', '3', '4', '5', '6', '7']);
   expect(await page.evaluate((key) => localStorage.getItem(key), preferenceKey)).toBe('en');
 });
@@ -915,7 +1076,7 @@ test('reading layout switches persist and change the study text in both layouts'
   await expect(page.locator('.ayah-text')).toHaveCSS('font-family', /Amiri/);
   await expect(page.locator('.ayah-end')).toHaveText(['١', '٢', '٣', '٤', '٥', '٦', '٧']);
   await expect(page.locator('.ayah-translation')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Filters', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Filters/ })).toHaveCount(0);
   expect(await page.locator('.plain-word').allTextContents()).toEqual(arabic);
   await expectNoOverflow(page);
 
@@ -975,7 +1136,7 @@ test('blocked storage does not prevent study or changing the current interface l
   });
   await loadStudy(page);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'اردو', exact: true }).click();
+  await page.locator('.settings-view').getByRole('button', { name: 'اردو', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('محفوظ نہیں ہو سکی');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ur');
   await page.getByRole('button', { name: 'مطالعہ', exact: true }).click();
@@ -1002,7 +1163,7 @@ test('all ten new chapters use their own words, root details, grammar rules and 
   test.setTimeout(90000);
   await loadStudy(page);
   for (const [number, ayahs, words] of newChapters) {
-    await page.getByRole('button', { name: 'Select surah', exact: true }).click();
+    await page.getByRole('button', { name: /^Select surah/ }).click();
     await page.locator(`[data-surah="${number}"]`).click();
     await expect(page.locator('.quran-word')).toHaveCount(words);
     const ids = await page
@@ -1031,8 +1192,6 @@ test('all ten new chapters use their own words, root details, grammar rules and 
     ).toBeDisabled();
     await chooseAyah(page, String(ayahs));
     await expect(page.locator(`#ayah-${ayahs}`)).toBeInViewport();
-    await page.getByRole('button', { name: 'Study', exact: true }).click();
-    await expect(word(page, `${number}:1:1`)).toHaveAttribute('aria-pressed', 'true');
   }
 });
 
@@ -1050,7 +1209,7 @@ test('five longer chapters load complete lessons with grammar rules and paradigm
   test.setTimeout(180000);
   await loadStudy(page);
   for (const [number, ayahs, words, title] of fiveChapters) {
-    await page.getByRole('button', { name: 'Select surah', exact: true }).click();
+    await page.getByRole('button', { name: /^Select surah/ }).click();
     await page.locator(`[data-surah="${number}"]`).click();
     await expect(page.locator('.quran-word')).toHaveCount(words);
     await expect(page.locator('.collection-trigger')).toContainText(title);
@@ -1060,7 +1219,9 @@ test('five longer chapters load complete lessons with grammar rules and paradigm
     expect(ids.every((id) => id.startsWith(`${number}:`))).toBe(true);
     expect(new Set(ids).size).toBe(words);
     await expectAyahNumbers(page, ayahs);
-    await expect(detail(page).locator('.detail-navigation')).toContainText(`1 / ${words}`);
+    await expect(detail(page).locator('.detail-navigation')).toContainText(
+      `1 / ${words.toLocaleString('en')}`,
+    );
     const verbIds = await page
       .locator('.quran-word.verb')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-word-id')!));
@@ -1094,7 +1255,7 @@ test('the surah list searches loose names, numbers and surah:ayah from the keybo
   page,
 }) => {
   await loadStudy(page);
-  const trigger = page.getByRole('button', { name: 'Select surah', exact: true });
+  const trigger = page.getByRole('button', { name: /^Select surah/ });
   const selector = ayahChip(page);
   const catalog = page.getByRole('dialog', { name: 'Select surah', exact: true });
   const search = catalog.getByRole('searchbox', { name: 'Search surahs by name or number' });
@@ -1102,7 +1263,7 @@ test('the surah list searches loose names, numbers and surah:ayah from the keybo
   await trigger.click();
   // A fine pointer focuses the search field; the current chapter is marked.
   await expect(search).toBeFocused();
-  await expect(search).toHaveAttribute('placeholder', 'Search name or number, e.g. 2:255');
+  await expect(search).toHaveAttribute('placeholder', 'Name or number, e.g. 2:255');
   await expect(catalog.getByRole('heading', { name: 'Available' })).toHaveCount(0);
   await expect(catalog).not.toContainText('Available');
   await expect(catalog.locator('[aria-current="true"]')).toHaveAttribute('data-surah', '1');
@@ -1129,7 +1290,7 @@ test('the surah list searches loose names, numbers and surah:ayah from the keybo
   }
   await search.fill('36');
   await expect(rows).toHaveCount(1);
-  await expect(catalog.getByRole('status')).toHaveText('1 matches');
+  await expect(catalog.getByRole('status')).toHaveText('1 match');
   await search.fill('2');
   await expect(rows.first()).toHaveAttribute('data-surah', '2');
   await expect(rows).toHaveCount(11);
@@ -1203,13 +1364,13 @@ test('the surah search works in the Urdu interface and on a phone', async ({ pag
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page.locator('.quran-word')).toHaveCount(29);
-  await page.getByRole('button', { name: 'سورت منتخب کریں', exact: true }).click();
+  await page.getByRole('button', { name: /^سورت منتخب کریں/ }).click();
   const catalog = page.getByRole('dialog', { name: 'سورت منتخب کریں', exact: true });
   await expect(catalog).toHaveAttribute('dir', 'rtl');
   const search = catalog.getByRole('searchbox', { name: 'سورت کا نام یا نمبر تلاش کریں' });
   await expect(search).toHaveAttribute('dir', 'rtl');
   await expect(catalog.locator('[data-surah="2"]')).toContainText('البقرة');
-  await expect(catalog.locator('[data-surah="2"]')).toContainText('Al-Baqarah · ۲۸۶ آیات');
+  await expect(catalog.locator('[data-surah="2"]')).toContainText('Al-Baqarah، ۲۸۶ آیات');
   await expect(catalog.locator('[data-surah="2"] .catalog-number')).toHaveText('۲');
   await search.fill('یٰسین');
   await expect(catalog.locator('[data-surah]').first()).toHaveAttribute('data-surah', '36');
@@ -1219,7 +1380,7 @@ test('the surah search works in the Urdu interface and on a phone', async ({ pag
   await expect(catalog.locator('[data-surah]').first()).toHaveAttribute('data-surah', '2');
   await search.fill('۲:۲۵۵');
   await expect(catalog.locator('[data-surah="2"]')).toContainText('آیت ۲۵۵');
-  await expect(catalog.getByRole('status')).toHaveText('۱ نتائج');
+  await expect(catalog.getByRole('status')).toHaveText('۱ نتیجہ');
   await search.fill('xyzq');
   await expect(catalog.locator('.catalog-empty')).toContainText('تلاش سے کوئی سورت نہیں ملی');
   await expectNoOverflow(page);
@@ -1240,7 +1401,10 @@ test('juz previews open a chapter at its first ayah inside that juz', async ({ p
     const catalog = page.getByRole('dialog', { name: 'Select juz', exact: true });
     await expect(catalog).not.toContainText('Available');
     await expect(catalog.locator(`[data-juz="${number}"]`)).not.toContainText('Partial preview');
-    await catalog.locator(`[data-juz="${number}"]`).click();
+    const row = catalog.locator(`[data-juz="${number}"]`);
+    // The juz of the reader's place is open already.
+    if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
     expect(
       await catalog.locator('[data-surah]').evaluateAll((nodes) => nodes.map((node) => Number(node.getAttribute('data-surah')))),
     ).toEqual(chapters);
@@ -1277,27 +1441,41 @@ test('Juz 30 lists all thirty-seven of its chapters as a complete Juz', async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await loadStudy(page);
-  await page.getByRole('button', { name: 'Select surah', exact: true }).click();
+  await page.getByRole('button', { name: /^Select surah/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Juz', exact: true }).click();
   const catalog = page.getByRole('dialog');
   await expect(catalog.locator('[data-juz="30"]')).toContainText('An-Naba – An-Nas');
   await expect(catalog.locator('[data-juz="30"]')).not.toContainText('Partial preview');
-  await catalog.locator('[data-juz="30"]').click();
+  // The row that was chosen stays under the finger, also while the open juz above it closes.
+  const tenth = catalog.locator('[data-juz="10"]');
+  await tenth.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+  const place = (await tenth.boundingBox())!;
+  await tenth.click();
+  await expect(tenth).toHaveAttribute('aria-expanded', 'true');
+  expect(Math.abs((await tenth.boundingBox())!.y - place.y)).toBeLessThan(2);
+  // At the end of the list it moves up until its first chapters can be seen.
+  const row = catalog.locator('[data-juz="30"]');
+  await row.click();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  for (const surah of [78, 79, 80])
+    await expect(catalog.locator(`[data-surah="${surah}"]`)).toBeInViewport({ ratio: 0.9 });
+  await expect(row).toBeInViewport({ ratio: 1 });
   await expect(catalog.locator('[data-surah]')).toHaveCount(37);
   expect(
     await catalog.locator('[data-surah]').evaluateAll((nodes) => nodes.map((node) => Number(node.getAttribute('data-surah')))),
   ).toEqual(Array.from({ length: 37 }, (_, index) => 78 + index));
-  await expect(catalog.locator('.catalog-subheading h3')).toHaveText('Juz 30');
+  await expect(catalog.getByRole('group', { name: 'Juz 30', exact: true })).toBeVisible();
   await expect(catalog.locator('[data-surah="78"]')).toContainText('Ayahs 1–40');
-  await expect(catalog.locator('.catalog-subheading h3')).toBeFocused();
-  await catalog.locator('.catalog-subheading button').click();
-  await expect(catalog.locator('[data-juz="30"]')).toBeFocused();
+  await expect(row).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(catalog.locator('.catalog-subheading h3')).toBeFocused();
+  await expect(catalog.locator('[data-surah]')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await expect(catalog.locator('[data-surah="78"]')).toBeFocused();
   await expectNoOverflow(page);
   await page.keyboard.press('Escape');
   await expect(page.locator('.collection-trigger')).toContainText('Al-Fatihah');
-  await page.getByRole('button', { name: 'Select surah', exact: true }).click();
+  await page.getByRole('button', { name: /^Select surah/ }).click();
   await catalog.getByRole('button', { name: 'Juz', exact: true }).click();
   await catalog.locator('[data-juz="30"]').click();
   await catalog.locator('[data-surah="114"]').click();
@@ -1305,16 +1483,24 @@ test('Juz 30 lists all thirty-seven of its chapters as a complete Juz', async ({
   await expect(page.locator('.collection-trigger')).toContainText('Juz 30');
   await expect(page.locator('.collection-trigger')).toContainText('An-Nas');
   await word(page, '114:5:2').click();
-  await expect(detail(page).locator('.root-pair')).toContainText('و س و س');
+  await expect(detail(page).locator('.root-letters')).toHaveText('و س و س');
   await expect(detail(page).locator('.baab-title')).toContainText('رباعی');
   await expectNoOverflow(page);
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.locator('.about-card').getByRole('link', { name: 'Quranic Arabic Corpus' }))
-    .toHaveAttribute('href', 'https://corpus.quran.com');
-  await expect(page.locator('.about-card')).not.toContainText(/draft|scholar(?:ly)? review pending/i);
-  await page.getByRole('button', { name: 'اردو', exact: true }).click();
+  await expect(
+    page.locator('.about-card').getByRole('link', { name: 'Quranic Arabic Corpus' }),
+  ).toHaveAttribute('href', 'https://corpus.quran.com');
+  await expect(page.locator('.about-card')).not.toContainText(
+    /draft|scholar(?:ly)? review pending/i,
+  );
+  await page.locator('.settings-view').getByRole('button', { name: 'اردو', exact: true }).click();
   await expect(page.locator('.about-card')).not.toContainText(/مسودہ|نظرِ ثانی باقی/);
+  // The Urdu credit reads from the right; its link follows the label.
+  await expect(page.locator('.about-card p', { hasText: 'Quran.com' })).toHaveCSS(
+    'direction',
+    'rtl',
+  );
   await page.getByRole('button', { name: 'مطالعہ', exact: true }).click();
   await expect(page.locator('.ayah-number')).toHaveText(['۱', '۲', '۳', '۴', '۵', '۶']);
   await expectNoOverflow(page);
@@ -1375,7 +1561,7 @@ test('valid JSON for the wrong chapter is rejected and a delayed earlier request
     await route.continue().catch(() => {});
   });
   await page.getByRole('button', { name: 'Try again' }).click();
-  await page.getByRole('button', { name: 'Select surah', exact: true }).click();
+  await page.getByRole('button', { name: /^Select surah/ }).click();
   await page.locator('[data-surah="112"]').click();
   await expect(page.locator('.quran-word')).toHaveCount(15);
   release();
@@ -1384,12 +1570,12 @@ test('valid JSON for the wrong chapter is rejected and a delayed earlier request
   await expect(word(page, '112:1:1')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('skip navigation keeps the selected chapter and word URL', async ({ page }) => {
+test('skip navigation leads into the text and keeps the chapter and word URL', async ({ page }) => {
   await page.goto('/#word=112%3A3%3A4');
   await expect(word(page, '112:3:4')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('.skip-link').focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#main')).toBeFocused();
+  await expect(word(page, '112:3:4')).toBeFocused();
   await expect(page.locator('.quran-word')).toHaveCount(15);
   await expect(page).toHaveURL(/word=112%3A3%3A4/);
 });
@@ -1407,9 +1593,12 @@ test('the Settings translation switcher changes every ayah translation and persi
   await expect(credits).toHaveCount(0);
   await expect(page.locator('#reading')).not.toContainText('Jalandhari');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const options = page.locator('.translation-settings [data-translation]');
+  const options = page.locator('.translation-card [data-option]');
+  const option = (id: string) => page.locator(`.translation-card [data-option="${id}"]`);
   await expect(options).toHaveCount(6);
-  expect(await options.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-translation')))).toEqual([
+  expect(
+    await options.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-option'))),
+  ).toEqual([
     'jalandhari',
     'junagarhi',
     'mahmud-al-hasan',
@@ -1418,14 +1607,18 @@ test('the Settings translation switcher changes every ayah translation and persi
     'wahiduddin-khan',
   ]);
   await expect(options.locator('input:checked')).toHaveCount(1);
-  await expect(page.locator('[data-translation="jalandhari"] input')).toBeChecked();
+  await expect(option('jalandhari').locator('input')).toBeChecked();
   // Each option previews the chapter's first ayah in that translation.
-  await expect(page.locator('[data-translation="maududi"] .translation-preview')).toHaveText(
+  await expect(option('maududi').locator('.translation-preview')).toHaveText(
     fatihah.ayahs[0].translations.maududi,
   );
-  await page.getByRole('radio', { name: "Syed Abul A'la Maududi (Tafheem-ul-Quran)", exact: true }).check();
-  await expect(page.locator('[data-translation="maududi"] input')).toBeChecked();
-  expect(await page.evaluate(() => localStorage.getItem('quran-grammar.translation'))).toBe('maududi');
+  await page
+    .getByRole('radio', { name: "Syed Abul A'la Maududi (Tafheem-ul-Quran)", exact: true })
+    .check();
+  await expect(option('maududi').locator('input')).toBeChecked();
+  expect(await page.evaluate(() => localStorage.getItem('quran-grammar.translation'))).toBe(
+    'maududi',
+  );
   await page.getByRole('button', { name: 'Study', exact: true }).click();
   await expect(page.locator('.ayah-translation')).toHaveText(ofEdition(fatihah, 'maududi'));
   await expect(credits).toHaveCount(0);
@@ -1439,10 +1632,12 @@ test('the Settings translation switcher changes every ayah translation and persi
   await expect(page.locator('.quran-word')).toHaveCount(20);
   await expect(page.locator('.ayah-translation')).toHaveText(ofEdition(lesson(114), 'maududi'));
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.locator('[data-translation="maududi"] input')).toBeChecked();
+  await expect(option('maududi').locator('input')).toBeChecked();
   // The Urdu interface names the translators in Urdu; the translation text is unchanged.
-  await page.getByRole('button', { name: 'اردو', exact: true }).click();
-  await expect(page.locator('[data-translation="maududi"] strong')).toHaveText('سید ابو الاعلیٰ مودودی (تفہیم القرآن)');
+  await page.locator('.settings-view').getByRole('button', { name: 'اردو', exact: true }).click();
+  await expect(option('maududi').locator('strong')).toHaveText(
+    'سید ابو الاعلیٰ مودودی (تفہیم القرآن)',
+  );
   await page.getByRole('radio', { name: 'محمد جوناگڑھی', exact: true }).check();
   await page.getByRole('button', { name: 'مطالعہ', exact: true }).click();
   await expect(page.locator('.ayah-translation')).toHaveText(ofEdition(lesson(114), 'junagarhi'));
@@ -1450,10 +1645,11 @@ test('the Settings translation switcher changes every ayah translation and persi
   await expect(page.locator('#reading')).not.toContainText('جوناگڑھی');
   // A stored id that is no longer offered falls back to the default.
   await page.evaluate(() => localStorage.setItem('quran-grammar.translation', 'not-offered'));
+  // An address without a place opens where the reader stopped.
   await page.goto('/');
   await page.reload();
-  await expect(page.locator('.quran-word')).toHaveCount(29);
-  await expect(page.locator('.ayah-translation')).toHaveText(ofEdition(fatihah, 'jalandhari'));
+  await expect(page.locator('.quran-word')).toHaveCount(20);
+  await expect(page.locator('.ayah-translation')).toHaveText(ofEdition(lesson(114), 'jalandhari'));
 });
 
 test('a chapter without authored notes shows library root and paradigm cards, no dictionary note or glosses', async ({
@@ -1476,15 +1672,20 @@ test('a chapter without authored notes shows library root and paradigm cards, no
   expect(verb.dictionaryUrdu).toBe('');
   await open(verb.id);
   await expect(panel.locator('.detail-translation')).toHaveText(verb.meaningUrdu);
-  await expect(panel.locator('.root-pair')).toContainText(verb.root!);
-  await expect(panel.locator('.root-meaning p').first()).toHaveText(study.roots[verb.root!].meaningUrdu);
-  await expect(panel.getByRole('heading', { name: 'Dictionary meaning' })).toHaveCount(0);
+  await expect(panel.locator('.root-letters')).toHaveText(verb.root!);
+  await expect(panel.locator('.root-meaning p').first()).toHaveText(
+    study.roots[verb.root!].meaningUrdu,
+  );
+  await expect(panel.locator('.dictionary-note')).toHaveCount(0);
   await expect(panel.getByText(verb.morphologyUrdu, { exact: true })).toBeVisible();
   await expect(panel.getByText(verb.syntaxUrdu, { exact: true })).toBeVisible();
   await expect(panel.locator('.baab-title')).toHaveText(paradigm.baabUrdu);
-  await expect(panel.locator('.verb-paradigm dd')).toHaveText([paradigm.past, paradigm.present, paradigm.pattern]);
-  // A segment shows its role only, with no dangling separator for the missing gloss.
-  await panel.locator('[data-segment="0"]').click();
+  await expect(panel.locator('.verb-paradigm dd')).toHaveText([
+    paradigm.past,
+    paradigm.present,
+    paradigm.pattern,
+  ]);
+  // A segment without a gloss shows its role only.
   await expect(panel.locator('.segment-explanation')).toHaveText(verb.segments[0]!.roleUrdu);
   await expectNoOverflow(page);
   // Empty root and paradigm fields (a root or lexeme without a library card) are hidden too.
@@ -1495,7 +1696,7 @@ test('a chapter without authored notes shows library root and paradigm cards, no
   await page.goto('about:blank');
   await open(verb.id);
   await expect(panel.locator('.root-meaning')).toHaveCount(0);
-  await expect(panel.getByRole('heading', { name: 'Root meaning' })).toHaveCount(0);
+  await expect(panel.locator('.root-letters')).toHaveText(verb.root!);
   await expect(panel.locator('.verb-section')).toBeVisible();
   await expect(panel.locator('.baab-title')).toHaveCount(0);
   await expect(panel.locator('.verb-paradigm dd')).toHaveText([paradigm.past]);
@@ -1518,20 +1719,27 @@ test('an authored chapter word panel shows its grammar note, segment glosses and
   await expect(panel.locator('#detail-title')).toHaveText(verb.arabic);
   // The word meaning stays Quran.com's; the grammar layer adds the note and the glosses.
   await expect(panel.locator('.detail-translation')).toHaveText(verb.meaningUrdu);
-  await expect(panel.getByRole('heading', { name: 'Dictionary meaning' })).toBeVisible();
-  await expect(panel.getByText(verb.dictionaryUrdu, { exact: true })).toBeVisible();
-  await expect(panel.locator('.root-meaning p').first()).toHaveText(study.roots[verb.root!].meaningUrdu);
+  await expect(panel.locator('.dictionary-note')).toHaveText(verb.dictionaryUrdu);
+  await expect(panel.locator('.root-meaning p').first()).toHaveText(
+    study.roots[verb.root!].meaningUrdu,
+  );
   await expect(panel.locator('.baab-title')).toHaveText(paradigm.baabUrdu);
-  await expect(panel.locator('.verb-paradigm dd')).toHaveText([paradigm.past, paradigm.present, paradigm.pattern]);
-  await panel.locator('[data-segment="0"]').click();
+  await expect(panel.locator('.verb-paradigm dd')).toHaveText([
+    paradigm.past,
+    paradigm.present,
+    paradigm.pattern,
+  ]);
   const segment = verb.segments[0]!;
-  await expect(panel.locator('.segment-explanation')).toHaveText(`${segment.roleUrdu}: ${segment.meaningUrdu}`);
+  await expect(panel.locator('.segment-explanation strong')).toHaveText(segment.roleUrdu);
+  await expect(panel.locator('.segment-explanation span')).toHaveText(segment.meaningUrdu!);
   await expectNoOverflow(page);
   // Published lessons keep their own sections.
   await page.goto('/#word=1%3A5%3A4');
   await expect(word(page, '1:5:4')).toHaveAttribute('aria-pressed', 'true');
-  await expect(panel.locator('.root-meaning p').first()).toHaveText(lesson(1).roots['ع و ن'].meaningUrdu);
-  await expect(panel.getByRole('heading', { name: 'Dictionary meaning' })).toBeVisible();
+  await expect(panel.locator('.root-meaning p').first()).toHaveText(
+    lesson(1).roots['ع و ن'].meaningUrdu,
+  );
+  await expect(panel.locator('.dictionary-note')).not.toBeEmpty();
   await expect(panel.locator('.verb-paradigm dd')).toHaveCount(3);
 });
 
@@ -1548,8 +1756,9 @@ test('Al-Baqarah opens complete: 286 ayahs, the pilot grammar layer through 2:20
   await expectAyahNumbers(page, 286);
   const panel = detail(page);
   await expect(word(page, '2:20:1')).toHaveAttribute('aria-pressed', 'true');
-  await expect(panel.getByRole('heading', { name: 'Dictionary meaning' })).toBeVisible();
-  await expect(panel.getByText(baqarah.words.find((entry) => entry.id === '2:20:1')!.dictionaryUrdu)).toBeVisible();
+  await expect(
+    panel.getByText(baqarah.words.find((entry) => entry.id === '2:20:1')!.dictionaryUrdu),
+  ).toBeVisible();
   await page.evaluate(() => {
     location.hash = 'word=2%3A21%3A1';
   });
@@ -1557,8 +1766,9 @@ test('Al-Baqarah opens complete: 286 ayahs, the pilot grammar layer through 2:20
   await expect(word(page, '2:21:1')).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.locator('#detail-title')).toHaveText(next.arabic);
   // 2:21 onward: the full-Quran grammar layer where it is authored, otherwise no note.
-  if (next.dictionaryUrdu) await expect(panel.getByText(next.dictionaryUrdu, { exact: true })).toBeVisible();
-  else await expect(panel.getByRole('heading', { name: 'Dictionary meaning' })).toHaveCount(0);
+  if (next.dictionaryUrdu)
+    await expect(panel.getByText(next.dictionaryUrdu, { exact: true })).toBeVisible();
+  else await expect(panel.locator('.dictionary-note')).toHaveCount(0);
   await chooseAyah(page, '286');
   await expect(page.locator('#ayah-286')).toBeInViewport();
   await expect(page.locator('.collection-trigger')).toContainText('Al-Baqarah');

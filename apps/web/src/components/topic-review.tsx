@@ -1,9 +1,15 @@
 // TEMPORARY, web only: scholars mark each grammar lesson as reviewed, under their name. Its strings
 // live here, not in the shared core, so the native apps stay unaffected and removal is simple.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BadgeCheck } from 'lucide-react';
-import { formatCount, type GrammarTopicSummary, type UiLanguage } from '@quran-grammar/core';
+import {
+  formatCount,
+  getUiStrings,
+  type GrammarTopicSummary,
+  type UiLanguage,
+} from '@quran-grammar/core';
 import { isTopicId } from '../use-api';
+import { openModal } from './modal';
 
 const strings = {
   en: {
@@ -11,7 +17,8 @@ const strings = {
     reviewed: 'Reviewed',
     reviewedBy: 'Reviewed by',
     yourName: 'Your name',
-    nameHelp: 'It is shown on the lessons you mark. You are asked only once per session.',
+    nameHelp:
+      'For people who check the lessons. Everyone can see this name on the lessons you mark. You are asked only once per session.',
     changeName: 'Change reviewer name',
     save: 'Save',
     cancel: 'Cancel',
@@ -22,7 +29,8 @@ const strings = {
     reviewed: 'نظرِ ثانی شدہ',
     reviewedBy: 'نظرِ ثانی:',
     yourName: 'آپ کا نام',
-    nameHelp: 'یہ نام آپ کے نشان زد اسباق پر دکھایا جائے گا۔ ہر سیشن میں صرف ایک بار پوچھا جاتا ہے۔',
+    nameHelp:
+      'یہ اسباق جانچنے والوں کے لیے ہے۔ آپ کے نشان زد اسباق پر یہ نام سب کو نظر آئے گا۔ ہر سیشن میں صرف ایک بار پوچھا جاتا ہے۔',
     changeName: 'نام تبدیل کریں',
     save: 'محفوظ کریں',
     cancel: 'منسوخ کریں',
@@ -130,7 +138,8 @@ export function ReviewedBadge({
     <span className="reviewed-badge">
       <BadgeCheck size={14} aria-hidden="true" />
       <span>
-        {strings[language].reviewed} · <bdi>{review.reviewer}</bdi>
+        <span>{`${strings[language].reviewed}${getUiStrings(language).separator}`}</span>
+        <bdi>{review.reviewer}</bdi>
       </span>
     </span>
   );
@@ -150,8 +159,7 @@ export function ReviewProgress({
   const done = topics.filter((topic) => byTopic.has(topic.id)).length;
   return (
     <small className="review-progress">
-      {strings[language].reviewed}: {formatCount(done, language)} /{' '}
-      {formatCount(topics.length, language)}
+      {`${strings[language].reviewed}: ${formatCount(done, language)} / ${formatCount(topics.length, language)}`}
     </small>
   );
 }
@@ -197,7 +205,8 @@ export function TopicReviewControl({
         />
         {review ? (
           <span>
-            {text.reviewedBy} <bdi>{review.reviewer}</bdi>
+            <span>{`${text.reviewedBy} `}</span>
+            <bdi>{review.reviewer}</bdi>
           </span>
         ) : (
           <span>{text.markReviewed}</span>
@@ -243,12 +252,9 @@ function ReviewerDialog({
   const text = strings[language];
   const dialog = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState(initial);
-  useEffect(() => {
-    const element = dialog.current!;
-    element.showModal();
-    // Closing returns focus to the checkbox or button that opened the popup.
-    return () => element.close();
-  }, []);
+  // A layout effect: closed while still in the page, the dialog returns the focus to the checkbox
+  // or the button that opened it.
+  useLayoutEffect(() => openModal(dialog.current!), []);
   return (
     <dialog
       ref={dialog}
@@ -260,6 +266,9 @@ function ReviewerDialog({
         event.preventDefault();
         event.stopPropagation();
         onCancel();
+      }}
+      onClose={(event) => {
+        if (!event.currentTarget.open) onCancel();
       }}
     >
       <form
@@ -282,10 +291,10 @@ function ReviewerDialog({
           onChange={(event) => setName(event.target.value)}
         />
         <div className="reviewer-actions">
-          <button type="button" className="secondary-button" onClick={onCancel}>
+          <button type="button" className="action quiet" onClick={onCancel}>
             {text.cancel}
           </button>
-          <button type="submit" className="primary-button" disabled={!name.trim()}>
+          <button type="submit" className="action" disabled={!name.trim()}>
             {text.save}
           </button>
         </div>

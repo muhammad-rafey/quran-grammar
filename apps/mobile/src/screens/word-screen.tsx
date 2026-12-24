@@ -1,11 +1,21 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+  type StyleProp,
+  type TextStyle,
+} from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   availableSurahNumbers,
   getSurahTitle,
+  headword,
+  isUrduRemark,
+  quranForm,
   quranText,
   quranWordGap,
   translationText,
@@ -14,13 +24,19 @@ import {
   type Word,
 } from '@quran-grammar/core';
 import { AppIcon } from '@/components/app-icon';
+import { BackBar } from '@/components/back-bar';
+import { RootLetters } from '@/components/root-letters';
 import { Action, InitialDataState, Label, Paragraph, Section } from '@/components/study-ui';
+import { drawnText, InlineText, largestWordSize, QuranWord, Text } from '@/components/text';
 import { useInterface } from '@/state/preferences-provider';
 import { useStudy, useSurahStudy } from '@/state/study-provider';
+import { announce } from '@/state/use-announcement';
+import { useStackBack } from '@/state/use-back';
 import { parseWordLocation } from '@/state/word-location';
 import { cardStyle, lineEndSlack, quranWordSlack, row } from '@/theme/tokens';
 import { themed, useTheme } from '@/theme/theme';
 import { useTypography } from '@/theme/typography';
+import { wordTypeColors } from '@/theme/word-type';
 import { unbrokenWord } from './mushaf-flow';
 
 /** Words sharing a root shown before "Show all": a common root (اللہ) has ~290 in Al-Baqarah. */
@@ -33,7 +49,7 @@ export default function WordScreen() {
     source?: string;
   }>();
   const { focusWord } = useStudy();
-  const { ui } = useInterface();
+  const { ui, count } = useInterface();
   const router = useRouter();
   const location = parseWordLocation(id);
   // The Surah's words load asynchronously; the word itself is checked once that study arrives.
@@ -47,12 +63,15 @@ export default function WordScreen() {
   // the reader moves to another word (previous/next, the ayah, related words).
   const openedWith = useRef(source === 'study' ? id : null);
   const ayah = location?.ayah ?? null;
-  useEffect(() => {
-    if (routeSurah === null || ayah === null || isPreview || id === openedWith.current) return;
-    focusWord(routeSurah, ayah, id);
-  }, [routeSurah, ayah, id, isPreview, focusWord]);
   const chapter = useSurahStudy(routeSurah);
   const study = chapter.study;
+  useEffect(() => {
+    if (routeSurah === null || ayah === null || isPreview || id === openedWith.current) return;
+    // A link can name a word that does not exist; the study list then stays where it is.
+    if (study?.surah.number !== routeSurah || !study.words.some((word) => word.id === id)) return;
+    openedWith.current = null;
+    focusWord(routeSurah, ayah, id);
+  }, [routeSurah, ayah, id, isPreview, focusWord, study]);
   // A chain of word screens (deep links, words opened from words) closes back to the study
   // screen in one step; a preview returns to the topic or quiz that opened it.
   const close = () => {
@@ -60,11 +79,79 @@ export default function WordScreen() {
     else router.dismissTo('/');
   };
   const closeLabel = isPreview ? ui.close : ui.backToStudy;
-  if (routeSurah === null) return <NotFound onClose={close} label={closeLabel} />;
-  if (!study || study.surah.number !== routeSurah) {
-    return <InitialDataState state={chapter} />;
-  }
-  return <WordDetail study={study} id={id} onClose={close} closeLabel={closeLabel} />;
+  const loaded = study !== null && study.surah.number === routeSurah;
+  const word = loaded ? study.words.find((entry) => entry.id === id) : undefined;
+  return (
+    <WordPage
+      title={
+        word
+          ? `${ui.ayah} ${count(word.ayah)}${ui.separator}${ui.word} ${count(word.position)}`
+          : ui.wordStudy
+      }
+      onClose={close}
+      closeLabel={closeLabel}
+    >
+      {routeSurah !== null && !loaded ? (
+        <InitialDataState state={chapter} />
+      ) : word ? (
+        <WordDetail study={study!} id={id} onClose={close} closeLabel={closeLabel} />
+      ) : (
+        <NotFound onClose={close} label={closeLabel} />
+      )}
+    </WordPage>
+  );
+}
+
+/**
+ * The page with its top bar: on iOS the sheet's own bar with "Close" at its end (the left side in
+ * Urdu), on Android the Back bar of the other pages.
+ */
+function WordPage({
+  title,
+  onClose,
+  closeLabel,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  closeLabel: string;
+  children: ReactNode;
+}) {
+  const { ui, isUrdu, labelStyle } = useInterface();
+  const { colors } = useTheme();
+  const goBack = useStackBack();
+  if (Platform.OS !== 'ios')
+    return (
+      <View style={{ flex: 1 }}>
+        <BackBar onBack={goBack} title={title} />
+        {children}
+      </View>
+    );
+  const closeButton = () => (
+    <Pressable
+      accessibilityRole="button"
+      // The spoken name starts with the visible one, for Voice Control.
+      accessibilityLabel={closeLabel === ui.close ? ui.close : `${ui.close}, ${closeLabel}`}
+      onPress={onClose}
+      style={{ minWidth: 48, minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}
+    >
+      <Text control style={[labelStyle, { color: colors.primary, textAlign: 'center' }]}>
+        {ui.close}
+      </Text>
+    </Pressable>
+  );
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          title: drawnText(title, labelStyle.fontFamily),
+          headerLeft: isUrdu ? closeButton : undefined,
+          headerRight: isUrdu ? undefined : closeButton,
+        }}
+      />
+      {children}
+    </>
+  );
 }
 
 function NotFound({ onClose, label }: { onClose: () => void; label: string }) {
@@ -88,8 +175,7 @@ function WordDetail({
   onClose: () => void;
   closeLabel: string;
 }) {
-  const { ui, count, language, labelStyle, labelText, controlRow, translationId, isUrdu } =
-    useInterface();
+  const { ui, count, language, labelText, controlRow, translationId, isUrdu } = useInterface();
   const type = useTypography();
   const { colors } = useTheme();
   const card = cardStyle(colors);
@@ -127,299 +213,291 @@ function WordDetail({
   const translation = translationText(details.ayah?.translations, translationId);
   const showAllRelated = allRelatedFor === word.id;
   const shownRelated = showAllRelated ? related : related.slice(0, relatedPreview);
-  const reference = `${getSurahTitle(study.surah.number, language)} · ${ui.ayah} ${count(word.ayah)}`;
+  const reference = `${getSurahTitle(study.surah.number, language)}${ui.separator}${ui.ayah} ${count(word.ayah)}`;
+
+  const typeColors = wordTypeColors(colors, word.pos);
 
   return (
-    <>
-      <Stack.Screen
-        options={{
-          title: `${ui.ayah} ${count(word.ayah)} · ${ui.word} ${count(word.position)}`,
-          headerRight: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={closeLabel}
-              onPress={onClose}
-              style={{
-                minWidth: 48,
-                minHeight: 44,
-                justifyContent: 'center',
-                paddingHorizontal: 4,
-              }}
-            >
-              <Text style={[labelStyle, { color: colors.primary }]}>{ui.close}</Text>
-            </Pressable>
-          ),
-        }}
-      />
-      <ScrollView
-        key={word.id}
-        testID="word-detail"
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          padding: 18,
-          paddingBottom: Math.max(insets.bottom, 20),
-          gap: 16,
-          width: '100%',
-          maxWidth: 760,
-          alignSelf: 'center',
-        }}
-      >
-        <View style={{ ...card, alignItems: 'center' }}>
-          {/* Stretched to the card, with Android's Quran-word slack: a shrink-wrapped centred
+    <ScrollView
+      key={word.id}
+      testID="word-detail"
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{
+        padding: 18,
+        paddingBottom: Math.max(insets.bottom, 20),
+        gap: 16,
+        width: '100%',
+        maxWidth: 760,
+        alignSelf: 'center',
+      }}
+    >
+      <View style={{ ...card, alignItems: 'center' }}>
+        {/* Stretched to the card, with Android's Quran-word slack: a shrink-wrapped centred
               word lost letters to its trailing waqf signs (see quranWordSlack). */}
-          <Text
-            selectable
-            accessibilityRole="header"
-            // At most 64: the widest words (~4.3em) still fit a 360dp phone at the larger sizes.
-            style={[type.arabic, arabicText(46, 64), { textAlign: 'center', alignSelf: 'stretch' }]}
-          >
-            {quranText(word, type.quranFont)}
-            {quranWordSlack}
-          </Text>
-          {word.meaningUrdu ? (
-            <Paragraph style={{ ...type.urduText(22, 38), textAlign: 'center' }}>
-              {word.meaningUrdu}
-            </Paragraph>
-          ) : null}
-          <View
-            style={{
-              paddingHorizontal: 14,
-              paddingVertical: 4,
-              borderRadius: 8,
-              backgroundColor: colors.wash,
-            }}
-          >
-            <Text style={[type.small, { color: colors.primary }]}>
-              {word.posUrdu}
-              {lineEndSlack}
-            </Text>
-          </View>
-        </View>
-        <View style={{ ...controlRow, flexWrap: 'wrap', justifyContent: 'space-between' }}>
-          <Action
-            quiet
-            disabled={index === 0}
-            onPress={() => openWord(study.words[index - 1])}
-            label={`${ui.previous} ${ui.word}`}
-          >
-            {ui.previous}
-          </Action>
-          <Label muted>
-            {count(index + 1)} / {count(study.words.length)}
-          </Label>
-          <Action
-            quiet
-            disabled={index === study.words.length - 1}
-            onPress={() => openWord(study.words[index + 1])}
-            label={`${ui.next} ${ui.word}`}
-          >
-            {ui.next}
-          </Action>
-        </View>
-        {/* The word in its ayah: every word can be opened, the studied one is highlighted. */}
-        <View style={card} testID="word-context">
-          <Text accessibilityRole="header" style={[labelText(18), { fontWeight: '600' }]}>
-            {ui.wordInAyah}
+        <Text
+          selectable
+          accessibilityRole="header"
+          style={[
+            type.arabic,
+            arabicText(46, largestWordSize(type.quranFont.family)),
+            { textAlign: 'center', alignSelf: 'stretch' },
+            // The slack may reach into the card's padding: before a wide word it was a line of its own.
+            quranWordSlack !== '' && { marginHorizontal: -card.padding },
+          ]}
+        >
+          {quranWordSlack}
+          {quranText(word, type.quranFont)}
+          {quranWordSlack}
+        </Text>
+        {word.meaningUrdu ? (
+          <Paragraph style={{ ...type.urduText(22, 38), textAlign: 'center' }}>
+            {word.meaningUrdu}
+          </Paragraph>
+        ) : null}
+        <View
+          style={{
+            paddingHorizontal: 14,
+            paddingVertical: 4,
+            borderRadius: 8,
+            backgroundColor: typeColors.backgroundColor,
+          }}
+        >
+          <Text style={[type.small, { color: typeColors.color, textAlign: 'center' }]}>
+            {word.posUrdu}
             {lineEndSlack}
           </Text>
-          <Label muted>{reference}</Label>
-          <Text selectable style={[type.arabic, arabicText(26)]}>
-            {ayahWords.map((entry, entryIndex) => (
-              <Fragment key={entry.id}>
-                {entryIndex > 0
-                  ? quranWordGap(quranText(ayahWords[entryIndex - 1]!, type.quranFont), type.quranFont)
-                  : null}
-                <Text
-                  testID={`context-${entry.id}`}
-                  onPress={entry.id === word.id ? undefined : () => openWord(entry)}
-                  style={entry.id === word.id ? styles.contextWord : undefined}
-                >
-                  {unbrokenWord(quranText(entry, type.quranFont))}
-                </Text>
-              </Fragment>
-            ))}
-          </Text>
-          {translation ? (
-            <Paragraph muted translation>{translation}</Paragraph>
-          ) : null}
         </View>
-        <Section title={ui.rootMeaning}>
-          {word.root && root ? (
-            <>
-              <Text
-                selectable
-                style={[type.arabic, arabicText(34), { color: colors.primary }]}
+      </View>
+      <View style={controlRow}>
+        <Action
+          quiet
+          control
+          disabled={index === 0}
+          onPress={() => openWord(study.words[index - 1])}
+          label={`${ui.previous} ${ui.word}`}
+        >
+          {ui.previous}
+        </Action>
+        {/* U+200F: without a letter, Android would run the Urdu numbers from left to right. */}
+        <Label muted control oneLine style={{ flex: 1, textAlign: 'center' }}>
+          {isUrdu ? '\u200F' : ''}
+          {count(index + 1)} / {count(study.words.length)}
+        </Label>
+        <Action
+          quiet
+          control
+          disabled={index === study.words.length - 1}
+          onPress={() => openWord(study.words[index + 1])}
+          label={`${ui.next} ${ui.word}`}
+        >
+          {ui.next}
+        </Action>
+      </View>
+      {/* The word in its ayah: every word can be opened, the studied one is highlighted. */}
+      <View style={card} testID="word-context">
+        <Text accessibilityRole="header" style={[labelText(18), { fontWeight: '600' }]}>
+          {ui.wordInAyah}
+          {lineEndSlack}
+        </Text>
+        <Label muted>{reference}</Label>
+        <Text selectable style={[type.arabic, arabicText(26)]}>
+          {ayahWords.map((entry, entryIndex) => (
+            <Fragment key={entry.id}>
+              {entryIndex > 0
+                ? quranWordGap(
+                    quranText(ayahWords[entryIndex - 1]!, type.quranFont),
+                    type.quranFont,
+                  )
+                : null}
+              <InlineText
+                testID={`context-${entry.id}`}
+                onPress={entry.id === word.id ? undefined : () => openWord(entry)}
+                style={entry.id === word.id ? styles.contextWord : undefined}
               >
-                {word.root}
-              </Text>
-              {/* A root without a library card has no meaning or note; empty fields are hidden. */}
-              {root.meaningUrdu ? <Paragraph>{root.meaningUrdu}</Paragraph> : null}
-              {root.noteUrdu ? <Paragraph muted>{root.noteUrdu}</Paragraph> : null}
-            </>
-          ) : (
-            <Label muted>{ui.noRoot}</Label>
-          )}
-          {word.lemma ? (
-            <View style={{ gap: 4 }}>
-              <Label muted>{ui.headword}</Label>
-              {/* The Corpus lemma is Quranic Arabic (Uthmani), not Urdu. */}
-              <Text selectable style={[type.arabic, arabicText(26)]}>
-                {word.lemma}
-              </Text>
-            </View>
-          ) : null}
-          {word.dictionaryUrdu ? <Paragraph>{word.dictionaryUrdu}</Paragraph> : null}
-        </Section>
-        {verb && (
-          <Section title={ui.verbForm}>
-            {verb.baabUrdu ? (
-              <Text selectable style={[type.heading, { color: colors.primary }]}>
-                {verb.baabUrdu}
-              </Text>
-            ) : null}
-            {verb.formUrdu ? <Paragraph muted>{verb.formUrdu}</Paragraph> : null}
-            <View style={{ ...row, flexWrap: 'wrap' }}>
-              <View style={{ ...card, flexGrow: 1, backgroundColor: colors.wash }}>
-                <Label muted>{ui.past}</Label>
-                <Text selectable style={type.arabic}>
-                  {verb.past}
-                </Text>
-              </View>
-              {verb.present ? (
-                <View style={{ ...card, flexGrow: 1, backgroundColor: colors.wash }}>
-                  <Label muted>{ui.present}</Label>
-                  <Text selectable style={type.arabic}>
-                    {verb.present}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-            {verb.pattern ? (
-              <>
-                <Label muted>{ui.pattern}</Label>
-                <Text selectable style={[type.arabic, arabicText(26)]}>
-                  {verb.pattern}
-                </Text>
-              </>
-            ) : null}
-            {verb.noteUrdu ? <Paragraph>{verb.noteUrdu}</Paragraph> : null}
-          </Section>
+                {unbrokenWord(quranText(entry, type.quranFont))}
+              </InlineText>
+            </Fragment>
+          ))}
+        </Text>
+        {translation ? (
+          <Paragraph muted translation>
+            {translation}
+          </Paragraph>
+        ) : null}
+      </View>
+      <Section title={ui.rootMeaning}>
+        {word.root && root ? (
+          <>
+            <RootLetters selectable size={34} style={{ color: colors.primary }}>
+              {quranForm(word.root, type.quranFont)}
+            </RootLetters>
+            {/* A root without a library card has no meaning or note; empty fields are hidden. */}
+            {root.meaningUrdu ? <Paragraph>{root.meaningUrdu}</Paragraph> : null}
+            {root.noteUrdu ? <Paragraph muted>{root.noteUrdu}</Paragraph> : null}
+          </>
+        ) : (
+          <Label muted>{ui.noRoot}</Label>
         )}
-        {/* Corpus segments split the Uthmani word and stay Uthmani (no IndoPak segmentation). */}
-        <Section title={ui.segments}>
+        {word.lemma ? (
+          <View style={{ gap: 4 }}>
+            <Label muted>{ui.headword}</Label>
+            {/* The Corpus lemma is Quranic Arabic (Uthmani), not Urdu. */}
+            <Text selectable style={[type.arabic, arabicText(26)]}>
+              {quranForm(headword(word.lemma), type.quranFont)}
+            </Text>
+          </View>
+        ) : null}
+        {word.dictionaryUrdu ? <Paragraph>{word.dictionaryUrdu}</Paragraph> : null}
+      </Section>
+      {verb && (
+        <Section title={ui.verbForm}>
+          {verb.baabUrdu ? (
+            <Text selectable style={[type.heading, { color: colors.primary }]}>
+              {verb.baabUrdu}
+            </Text>
+          ) : null}
+          {verb.formUrdu ? <Paragraph muted>{verb.formUrdu}</Paragraph> : null}
           <View style={{ ...row, flexWrap: 'wrap' }}>
-            {word.segments.map((item, itemIndex) => (
+            <View style={{ ...card, flexGrow: 1, backgroundColor: colors.wash }}>
+              <Label muted>{ui.past}</Label>
+              <VerbForm form={verb.past} style={type.arabic} />
+            </View>
+            {verb.present ? (
+              <View style={{ ...card, flexGrow: 1, backgroundColor: colors.wash }}>
+                <Label muted>{ui.present}</Label>
+                <VerbForm form={verb.present} style={type.arabic} />
+              </View>
+            ) : null}
+          </View>
+          {verb.pattern ? (
+            <>
+              <Label muted>{ui.pattern}</Label>
+              <VerbForm form={verb.pattern} style={[type.arabic, arabicText(26)]} />
+            </>
+          ) : null}
+          {verb.noteUrdu ? <Paragraph>{verb.noteUrdu}</Paragraph> : null}
+        </Section>
+      )}
+      {/* Corpus segments split the Uthmani word and stay Uthmani (no IndoPak segmentation). */}
+      <Section title={ui.segments}>
+        <View style={{ ...row, flexWrap: 'wrap' }}>
+          {word.segments.map((item, itemIndex) => (
+            <Pressable
+              key={`${word.id}-${itemIndex}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: segment === itemIndex }}
+              accessibilityLabel={`${item.arabic}، ${item.roleUrdu}`}
+              onPress={() => {
+                setSegmentSelection({ wordId: id, index: itemIndex });
+                announce([item.roleUrdu, item.meaningUrdu].filter(Boolean).join('، '));
+              }}
+              style={{
+                minWidth: 58,
+                minHeight: 44,
+                justifyContent: 'center',
+                paddingHorizontal: 13,
+                paddingVertical: 3,
+                borderRadius: 10,
+                backgroundColor: segment === itemIndex ? colors.primary : colors.wash,
+              }}
+            >
+              <QuranWord
+                word={item.arabic}
+                font={type.quranFont}
+                style={[
+                  type.arabic,
+                  arabicText(25),
+                  { color: segment === itemIndex ? colors.onPrimary : colors.primary },
+                ]}
+              />
+            </Pressable>
+          ))}
+        </View>
+        {selectedSegment && (
+          <View accessibilityLiveRegion="polite" style={{ gap: 2 }}>
+            <Paragraph>{selectedSegment.roleUrdu}</Paragraph>
+            {selectedSegment.meaningUrdu ? (
+              <Paragraph muted>{selectedSegment.meaningUrdu}</Paragraph>
+            ) : null}
+          </View>
+        )}
+      </Section>
+      {word.morphologyUrdu ? (
+        <Section title={ui.morphology}>
+          <Paragraph>{word.morphologyUrdu}</Paragraph>
+        </Section>
+      ) : null}
+      {word.syntaxUrdu ? (
+        <Section title={ui.syntax}>
+          <Paragraph>{word.syntaxUrdu}</Paragraph>
+        </Section>
+      ) : null}
+      {rules.length > 0 && (
+        <Section title={ui.rules}>
+          {rules.map((rule) => (
+            <RuleLink
+              key={`${word.id}-${rule.id}`}
+              rule={rule}
+              onPress={() => router.navigate({ pathname: '/topic/[id]', params: { id: rule.id } })}
+            />
+          ))}
+        </Section>
+      )}
+      {related.length > 0 && (
+        <Section title={`${ui.relatedWords}${ui.separator}${count(related.length)}`}>
+          <View style={{ ...row, flexWrap: 'wrap' }}>
+            {shownRelated.map((entry) => (
               <Pressable
-                key={`${word.id}-${itemIndex}`}
                 accessibilityRole="button"
-                accessibilityState={{ selected: segment === itemIndex }}
-                accessibilityLabel={`${item.arabic}، ${item.roleUrdu}`}
-                onPress={() => setSegmentSelection({ wordId: id, index: itemIndex })}
-                style={{
-                  minWidth: 58,
+                accessibilityLabel={`${quranText(entry, type.quranFont)}, ${ui.ayah} ${count(entry.ayah)}`}
+                key={entry.id}
+                onPress={() => openWord(entry)}
+                style={({ pressed }) => ({
                   minHeight: 44,
-                  justifyContent: 'center',
-                  paddingHorizontal: 13,
-                  paddingVertical: 3,
+                  backgroundColor: pressed ? colors.lime : colors.wash,
                   borderRadius: 10,
-                  backgroundColor: segment === itemIndex ? colors.primary : colors.wash,
-                }}
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                })}
               >
-                <Text
-                  style={[
-                    type.arabic,
-                    arabicText(25),
-                    {
-                      textAlign: 'center',
-                      color: segment === itemIndex ? colors.onPrimary : colors.primary,
-                    },
-                  ]}
-                >
-                  {item.arabic}
-                  {quranWordSlack}
-                </Text>
+                <QuranWord
+                  word={quranText(entry, type.quranFont)}
+                  font={type.quranFont}
+                  style={[type.arabic, arabicText(24), { color: colors.primary }]}
+                />
+                <Label muted style={{ textAlign: 'center' }}>
+                  {ui.ayah} {count(entry.ayah)}
+                </Label>
               </Pressable>
             ))}
           </View>
-          {selectedSegment && (
-            <View accessibilityLiveRegion="polite" style={{ gap: 2 }}>
-              <Paragraph>{selectedSegment.roleUrdu}</Paragraph>
-              {selectedSegment.meaningUrdu ? (
-                <Paragraph muted>{selectedSegment.meaningUrdu}</Paragraph>
-              ) : null}
-            </View>
-          )}
+          {related.length > shownRelated.length ? (
+            <Action quiet onPress={() => setAllRelatedFor(word.id)} testID="related-show-all">
+              {`${ui.showAll}${ui.separator}${count(related.length)}`}
+            </Action>
+          ) : null}
         </Section>
-        {word.morphologyUrdu ? (
-          <Section title={ui.morphology}>
-            <Paragraph>{word.morphologyUrdu}</Paragraph>
-          </Section>
-        ) : null}
-        {word.syntaxUrdu ? (
-          <Section title={ui.syntax}>
-            <Paragraph>{word.syntaxUrdu}</Paragraph>
-          </Section>
-        ) : null}
-        {rules.length > 0 && (
-          <Section title={ui.rules}>
-            {rules.map((rule) => (
-              <RuleLink
-                key={`${word.id}-${rule.id}`}
-                rule={rule}
-                onPress={() => router.push({ pathname: '/topic/[id]', params: { id: rule.id } })}
-              />
-            ))}
-          </Section>
-        )}
-        {related.length > 0 && (
-          <Section title={`${ui.relatedWords} · ${count(related.length)}`}>
-            <View style={{ ...row, flexWrap: 'wrap' }}>
-              {shownRelated.map((entry) => (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${quranText(entry, type.quranFont)}, ${ui.ayah} ${count(entry.ayah)}`}
-                  key={entry.id}
-                  onPress={() => openWord(entry)}
-                  style={({ pressed }) => ({
-                    minHeight: 44,
-                    backgroundColor: pressed ? colors.lime : colors.wash,
-                    borderRadius: 10,
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                  })}
-                >
-                  <Text
-                    style={[
-                      type.arabic,
-                      arabicText(24),
-                      { color: colors.primary, textAlign: 'center' },
-                    ]}
-                  >
-                    {quranText(entry, type.quranFont)}
-                    {quranWordSlack}
-                  </Text>
-                  <Label muted style={{ textAlign: 'center' }}>
-                    {ui.ayah} {count(entry.ayah)}
-                  </Label>
-                </Pressable>
-              ))}
-            </View>
-            {related.length > shownRelated.length ? (
-              <Action quiet onPress={() => setAllRelatedFor(word.id)} testID="related-show-all">
-                {`${ui.showAll} · ${count(related.length)}`}
-              </Action>
-            ) : null}
-          </Section>
-        )}
-        <Action onPress={onClose}>{closeLabel}</Action>
-      </ScrollView>
-    </>
+      )}
+      <Action onPress={onClose}>{closeLabel}</Action>
+    </ScrollView>
   );
 }
 
 const wordStyles = themed((colors) => ({
   contextWord: { color: colors.primary, backgroundColor: colors.lime },
 }));
+
+/** A form of the verb, or a remark in its place («مضارع مستعمل نہیں»), which is Urdu. */
+function VerbForm({ form, style }: { form: string; style: StyleProp<TextStyle> }) {
+  const type = useTypography();
+  return isUrduRemark(form) ? (
+    <Paragraph>{form}</Paragraph>
+  ) : (
+    <Text selectable style={style}>
+      {quranForm(form, type.quranFont)}
+    </Text>
+  );
+}
 
 function RuleLink({ rule, onPress }: { rule: Rule; onPress: () => void }) {
   const { ui } = useInterface();

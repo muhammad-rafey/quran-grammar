@@ -1,33 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { isUiLanguage, type UiLanguage } from '@quran-grammar/core';
+import { useSetting } from './use-setting';
 
-const preferenceKey = 'quran-grammar.ui-language';
+const parse = (stored: string | null): UiLanguage => (isUiLanguage(stored) ? stored : 'en');
 
+/** Settings → Interface language. Also read by the inline script in index.html. */
 export function useInterfaceLanguage() {
-  const [language, setLanguage] = useState<UiLanguage>(() => {
-    try {
-      const stored = localStorage.getItem(preferenceKey);
-      return isUiLanguage(stored) ? stored : 'en';
-    } catch {
-      return 'en';
-    }
-  });
-  const [saveError, setSaveError] = useState(false);
+  const {
+    value: language,
+    change: changeLanguage,
+    saveError,
+  } = useSetting('quran-grammar.ui-language', parse);
 
   useEffect(() => {
     document.documentElement.lang = language;
     document.documentElement.dir = language === 'ur' ? 'rtl' : 'ltr';
   }, [language]);
-
-  const changeLanguage = (next: UiLanguage) => {
-    setLanguage(next);
-    try {
-      localStorage.setItem(preferenceKey, next);
-      setSaveError(false);
-    } catch {
-      setSaveError(true);
-    }
-  };
 
   return { language, changeLanguage, saveError };
 }

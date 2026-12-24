@@ -1,10 +1,10 @@
 # Quran Grammar · iOS and Android
 
-## Current edition — 2026-11-15
+## Current edition
 
-The native app bundles all 42 Surahs, 1,455 ayahs and 16,058 words, including
-Al-Hajj and Al-Waqi‘ah, in its SQLite content database (see below). The APK command synchronizes app config and icons before
-compiling. Earlier native verification records below describe their original snapshots.
+The native app bundles the whole Quran, all 114 Surahs, in its SQLite content database (see
+below). The APK command synchronizes app config and icons before compiling. Earlier native
+verification records below describe their original snapshots.
 
 ### Al-Hajj and Al-Waqi‘ah verification on 2026-11-15
 
@@ -50,26 +50,47 @@ Open it using an SDK 57 compatible Expo Go client, or use the `ios` / `android`
 scripts to open an available simulator/emulator. No EAS account is needed for
 local development.
 
+## Error reports
+
+Crashes, unhandled errors, and content, fonts or settings that could not be loaded or saved are
+reported to `POST /api/v1/errors` of the API (`src/state/error-reports.ts`); without a connection
+the reports wait on the device. The fields and what
+is left out of them are described in `packages/core/src/error-report.ts`, the storage in the
+[API README](../api/README.md). `EXPO_PUBLIC_API_URL` sends them to another server while testing.
+
+A screen that cannot be drawn is replaced by `src/components/error-screen.tsx`, with a way out of
+it. When the app ends twice in a row while it is in use, it opens at Al-Fatihah instead of the saved
+ayah, in case that ayah is the reason (`keepsEnding`); a forced stop counts as well.
+
+## Local native module
+
+`modules/text-drawing` (iOS only) corrects two faults in how iOS draws the text of React Native.
+It puts the parts of Nastaliq letters where the font wants them (`LetterParts.swift`), and it makes
+text boxes half a point taller, because a box that is a fraction too short loses its last line or is
+laid out without end (`TextBoxHeight.swift`). Expo links the module by itself; Expo Go does not have
+it, so check Nastaliq text on iOS in a real build.
+
 ## Content: bundled SQLite database
 
 The app reads all content — chapters, grammar topics and practice questions — from a SQLite
-database bundled as an asset (`assets/db/quran-grammar.db`, schema v2) through `expo-sqlite`.
+database bundled as an asset (`assets/db/quran-grammar.db`, schema v3) through `expo-sqlite`.
 It does not bundle the TypeScript lessons and makes no network requests for content.
 
 - The database is generated from `@quran-grammar/core/content` by `npm run db:mobile` at the
   repository root and is git-ignored. `npm run db -w @quran-grammar/mobile`
-  (`scripts/ensure-db.mjs`) generates it when it is missing or not schema v2 (`-- --force`
+  (`scripts/ensure-db.mjs`) generates it when it is missing or not schema v3 (`-- --force`
   always regenerates it) and writes `assets/db/quran-grammar.json`, a small manifest with the
   database's `content_version.content_sha256`. The `start`, `android`, `ios` and `export`
   scripts, `npm run dev:android|ios` and `npm run build:android:apk` run it first.
 - `metro.config.js` adds `db` to Metro's asset extensions on top of Expo's monorepo defaults.
-- On first launch `src/data/repository.ts` copies the asset into the SQLite directory as
-  `quran-grammar-<hash prefix>.db` (`importDatabaseFromAssetAsync`), opens it with
-  `PRAGMA query_only` and checks `content_version`. AsyncStorage records the installed file
-  and hash; later launches open it directly. When a new build bundles different content, the
-  asset is imported again and the previous copy deleted. The app never writes to it.
+- `src/data/repository.ts` opens it with `PRAGMA query_only` and checks `content_version`; the app
+  never writes to it. iOS reads the file where it is, inside the app. Android keeps it compressed in
+  the APK, so the first launch unpacks it into the SQLite directory as
+  `quran-grammar-<hash prefix>.db`. AsyncStorage records that file and its hash; later launches open
+  it directly. When a new build bundles different content, the asset is unpacked again and the
+  previous file deleted.
 - `src/data/queries.ts` rebuilds a chapter's `StudyData` in ten indexed queries regardless of
-  its length; the three most recent chapters stay cached in memory. `src/state/content-hooks.ts`
+  its length; the six most recent chapters stay cached in memory. `src/state/content-hooks.ts`
   provides `useTopics()`, `useTopic(id)` and `usePracticeQuestions(filter)`.
 - A loading spinner shows while the database opens or a chapter loads. A chapter change clears
   the previous chapter immediately; late results for an earlier selection are ignored. Read
@@ -80,28 +101,25 @@ It does not bundle the TypeScript lessons and makes no network requests for cont
 - Tap a word to see its meaning, segments, root meaning, morphology,
   syntax, rules and related words. Verbs also show باب، ماضی، مضارع، وزن.
 - Choose Surah or Juz in the native catalog sheet, then use the chapter's own
-  ayah picker. The catalog lists all 114 surahs and 30 juz; unavailable entries
-  are disabled and labelled Coming soon. Available chapters come from the shared
-  registry of Surahs 1, 4, 7, 18, 22, 23, 25, 29, 32, 36, 55, 56 and 85–114. The catalog
-  identifies partial Juz ranges. Juz 16 opens Al-Kahf at ayah 75 and Juz 23 opens Ya-Sin at
-  ayah 28. Expand a Juz to choose one of its available surahs.
+  ayah picker. The catalog lists all 114 surahs and 30 juz and finds a surah by its name or
+  number, or an ayah by a reference such as 2:255. Expand a Juz to choose one of its surahs;
+  Juz 16 opens Al-Kahf at ayah 75 and Juz 23 opens Ya-Sin at ayah 28.
 - The compact Filter button reveals part-of-speech filters and the word-meaning
-  toggle; full ayah context and translation stay visible. There is no search bar.
-- Study, Grammar and Settings use English controls by default. Settings switches
+  toggle; full ayah context and translation stay visible.
+- Study, Practice Grammar and Settings use English controls by default. Settings switches
   the interface and counts between English and Urdu, persists the preference,
   and leaves all Quranic Arabic and Urdu learning explanations unchanged.
-- Settings shows the offline content status and Quranic Arabic Corpus attribution.
-- A floating bottom dock switches Study, Grammar and Settings. Al-Fatihah's
-  Grammar view includes three interactive practice questions with explanations,
-  first-attempt scoring and restart. Every available chapter has its own phrase
-  relationships and concise tafsir notes; other chapters do not show Al-Fatihah's quiz.
+- Settings also holds the theme, reading layout, translation, fonts and text sizes, and the
+  Quranic Arabic Corpus and Quran.com credits under About.
+- A floating bottom dock switches Study, Practice Grammar and Settings. Practice Grammar has a
+  lesson and multiple-choice questions for every grammar topic, and a quick practice on Al-Fatihah.
 - Native back, dismissal gestures and the close/return controls leave the detail
   screen. Previous/next stay within the current surah.
 - A word route selects the chapter encoded in its occurrence ID. Malformed,
   unavailable and nonexistent occurrence links show a return-to-study action.
 
-Amiri Quran, Noto Naskh Arabic and Noto Nastaliq Urdu are bundled locally, with
-their SIL Open Font License notices under `assets/fonts/`.
+The Quran and Urdu fonts of Settings are bundled locally, with their licence notices under
+`assets/fonts/`.
 
 ## Checks
 

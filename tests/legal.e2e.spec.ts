@@ -17,3 +17,16 @@ test('privacy policy and support pages open at their public addresses in both la
   await page.goto('/support');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('مدد اور رابطہ');
 });
+
+test('the public pages use the Urdu font and the theme chosen in Settings', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => {
+    localStorage.setItem('quran-grammar.ui-language', 'ur');
+    localStorage.setItem('quran-grammar.urdu-font', 'noto-nastaliq');
+    localStorage.setItem('quran-grammar.theme', 'dark');
+  });
+  await page.goto('/privacy');
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toHaveCSS('font-family', /^["']?Nastaliq/);
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(15, 23, 19)');
+});

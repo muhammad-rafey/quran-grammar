@@ -1,8 +1,9 @@
-// Light/dark palettes in styles.css: every colour is a token, both dark blocks agree, and the
-// text and control pairs the stylesheet draws meet WCAG 2 AA in both themes.
+// Light/dark palettes in styles.css: they are those of the phone apps, every colour is a token, both
+// dark blocks agree, and the text and control pairs the stylesheet draws meet WCAG 2 AA.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { palettes } from '../../mobile/src/theme/palettes.ts';
 import { contrastRatio, parseHexColor } from '../../../packages/core/src/theme.ts';
 
 const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8').replace(
@@ -21,7 +22,7 @@ function block(selector) {
 }
 
 const light = block(':root');
-const dark = block(":root[data-theme='dark']");
+const dark = block("  :root[data-theme='dark']");
 const systemDark = block("  :root:not([data-theme='light'])");
 const themes = { light, dark };
 const colourTokens = Object.keys(light).filter((name) => /^#/.test(light[name]));
@@ -30,50 +31,64 @@ test('the dark palette is identical for data-theme="dark" and System on a dark O
   assert.deepEqual(systemDark, dark);
 });
 
+test('the website has the colours of the phone apps, under the same names', () => {
+  for (const [name, { transparent, ...colors }] of Object.entries(palettes))
+    for (const [key, value] of Object.entries(colors)) {
+      const token = `--${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+      assert.equal(themes[name][token], value, `${name} ${token}`);
+    }
+});
+
 test('both palettes define the same colour tokens as hex values', () => {
-  assert.ok(colourTokens.length > 40, 'palette tokens were parsed');
+  assert.ok(colourTokens.length > 15, 'palette tokens were parsed');
   assert.deepEqual(Object.keys(dark).sort(), colourTokens.sort());
   for (const [name, palette] of Object.entries(themes))
     for (const token of colourTokens) assert.doesNotThrow(() => parseHexColor(palette[token]), `${name} ${token}`);
 });
 
+test('the page behind a dialog has the colour that its backdrop gives it', () => {
+  const channels = (hex) => hex.match(/[0-9a-f]{2}/g).map((part) => parseInt(part, 16));
+  for (const [name, palette] of Object.entries(themes)) {
+    const [alpha, over] = [
+      channels(palette['--backdrop'])[3] / 255,
+      channels(palette['--backdrop']),
+    ];
+    const behind = channels(palette['--behind']);
+    channels(palette['--background']).forEach((under, index) => {
+      const mixed = under * (1 - alpha) + over[index] * alpha;
+      assert.ok(Math.abs(behind[index] - mixed) <= 1, `${name}: ${behind[index]}, not ${mixed}`);
+    });
+  }
+});
+
 test('no colour is hard-coded outside the palette blocks', () => {
-  const rules = css.slice(css.indexOf('@media (prefers-color-scheme: dark)'));
+  const rules = css.slice(css.indexOf('@media screen and (prefers-color-scheme: dark)'));
   const afterPalettes = rules.slice(rules.indexOf('\n}\n') + 3);
   const literals = afterPalettes.match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b(?:white|black)\b(?!-)/gi);
   assert.deepEqual(literals ?? [], []);
   const used = new Set([...css.matchAll(/var\((--[\w-]+)/g)].map(([, name]) => name));
   for (const name of used)
-    if (!(name in light) && !/^--(font|quran|urdu|translation|sticky|split|ayah|detail|word)/.test(name))
+    if (
+      !(name in light) &&
+      !/^--(font|quran|urdu|translation|sticky|split|ayah|detail|word|ui)/.test(name)
+    )
       assert.fail(`${name} is used but not defined in the palette`);
 });
 
-const surfaces = ['--bg', '--paper', '--field', '--surface', '--surface-soft', '--mint', '--mint-strong', '--selected'];
-const calm = ['--bg', '--paper', '--field', '--surface', '--surface-soft', '--mint'];
-/** [foreground, backgrounds, minimum ratio]: 4.5 for text, 3 for focus rings and control parts. */
+const surfaces = ['--background', '--paper', '--mint', '--wash'];
+/** [foreground, backgrounds, minimum ratio]: 4.5 for text, 3 for focus rings, icons and controls. */
 const pairs = [
-  ...['--text', '--text-soft', '--muted', '--green', '--green-strong'].map((fg) => [fg, surfaces, 4.5]),
-  ['--quiet', calm, 4.5],
-  ...['noun', 'verb', 'particle', 'pronoun'].map((type) => [
-    `--${type}`,
-    ['--paper', '--surface', '--surface-soft', '--mint', '--selected', `--${type}-bg`],
-    4.5,
-  ]),
-  ['--warn-text', ['--warn-bg', '--warn-bg-strong', '--paper'], 4.5],
-  ['--highlight-text', ['--highlight'], 4.5],
-  ['--danger', ['--danger-bg', '--paper'], 4.5],
-  ['--success', ['--selected', '--mint'], 4.5],
-  ['--gold', ['--paper', '--surface', '--mint'], 4.5],
-  ['--on-accent', ['--accent-fill', '--accent-hover'], 4.5],
-  ['--focus', ['--bg', '--paper', '--surface', '--mint', '--selected'], 3],
-  ['--accent-fill', ['--bg', '--paper', '--mint'], 3],
-  ['--track', ['--paper', '--mint'], 3],
-  ['--knob', ['--track'], 3],
-  ['--knob-on', ['--accent-fill'], 3],
-  ['--success-mark', ['--mint-strong'], 3],
-  ['--progress', ['--mint'], 3],
-  ['--danger-line', ['--danger-bg'], 3],
-  ['--success-line', ['--selected'], 3],
+  ['--ink', [...surfaces, '--lime', '--amber-wash'], 4.5],
+  ['--muted', surfaces, 4.5],
+  ['--primary', [...surfaces, '--lime'], 4.5],
+  ['--on-primary', ['--primary', '--primary-hover'], 4.5],
+  ['--amber', ['--amber-wash', ...surfaces], 4.5],
+  ['--blue', ['--blue-wash'], 4.5],
+  ['--focus', surfaces, 3],
+  ['--gold', ['--background', '--paper', '--wash'], 3],
+  // A switch: its track on the card and in the filter panel, and the knob on the track.
+  ['--muted', ['--paper', '--mint'], 3],
+  ['--paper', ['--muted'], 3],
 ];
 
 for (const [name, palette] of Object.entries(themes))
@@ -95,8 +110,6 @@ test('rules that set both a text colour and an opaque background are readable in
     const color = /(?:^|;)\s*color:\s*var\((--[\w-]+)\)/.exec(body)?.[1];
     const background = /background:\s*var\((--[\w-]+)\)\s*;/.exec(body)?.[1];
     if (!color || !background || !(color in light) || !(background in light)) continue;
-    // Disabled controls are exempt from WCAG contrast; --success-mark colours an icon (3:1 above).
-    if (selector.includes(':disabled') || color === '--success-mark') continue;
     checked++;
     for (const [name, palette] of Object.entries(themes)) {
       const ratio = contrastRatio(palette[color], palette[background]);
@@ -126,7 +139,8 @@ function oklab(hex) {
 }
 
 test('word-type colours stay clearly distinct from each other in both themes', () => {
-  const types = ['--noun', '--verb', '--particle', '--pronoun'];
+  // Nouns and pronouns, verbs, particles.
+  const types = ['--primary', '--blue', '--amber'];
   for (const [name, palette] of Object.entries(themes))
     for (const [index, a] of types.entries())
       for (const b of types.slice(index + 1)) {

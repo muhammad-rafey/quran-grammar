@@ -101,7 +101,34 @@ test('dragging the splitter resizes both columns and clamps at the minimums', as
   await expect(separator).toHaveAttribute('aria-valuenow', await separator.getAttribute('aria-valuemax') as string);
   await expect(page.locator('.word-detail')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  expect(await page.evaluate(() => document.documentElement.classList.contains('split-dragging'))).toBe(false);
+  await expect(page.locator('.split-handle')).not.toHaveAttribute('data-dragging');
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe('');
+});
+
+test('the text keeps its place while the divider is moved', async ({ page }) => {
+  await loadStudy(page, '#surah=2&ayah=282');
+  // Into the middle of the longest ayah: its 24th word begins the line below the toolbar.
+  await expect(page.locator('[data-word-id="2:282:1"]')).toBeInViewport();
+  const word = page.locator('[data-word-id="2:282:24"]');
+  const below = () =>
+    word.evaluate((element) => {
+      const toolbar = document.querySelector('.study-sticky')!.getBoundingClientRect();
+      return element.getBoundingClientRect().top - toolbar.bottom;
+    });
+  await expect
+    .poll(async () => {
+      const off = await below();
+      await page.evaluate((top) => window.scrollBy({ top, behavior: 'instant' }), off - 1);
+      return Math.abs((await below()) - 1);
+    })
+    .toBeLessThan(1);
+  await page.locator('.split-grip').focus();
+  for (const key of ['Home', 'ArrowRight', 'End', 'Shift+ArrowLeft', 'Enter']) {
+    await page.keyboard.press(key);
+    await expect.poll(async () => Math.abs((await below()) - 1), key).toBeLessThan(2);
+  }
+  await dragBy(page, 200, 20);
+  await expect.poll(async () => Math.abs((await below()) - 1)).toBeLessThan(2);
 });
 
 test('the splitter is keyboard operable and Enter or double-click resets it', async ({ page }) => {
@@ -182,7 +209,7 @@ test('the splitter follows the pointer in the Urdu interface and the plain-text 
 }) => {
   await loadStudy(page);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'اردو', exact: true }).click();
+  await page.locator('.settings-view').getByRole('button', { name: 'اردو', exact: true }).click();
   // Plain Quran text instead of word-by-word grammar blocks.
   await page.locator('input[data-layout="grammar"]').uncheck();
   await page.locator('.bottom-nav button').first().click();
@@ -223,4 +250,28 @@ test('word selection and ayah jumps keep working with a resized panel', async ({
   expect((await widths(page)).detail).toBeCloseTo(resized.detail, 0);
   // The grip stays reachable in the viewport while reading further down.
   await expect(page.locator('.split-grip')).toBeInViewport();
+});
+
+test('the bottom navigation never covers the word buttons of a widened panel', async ({ page }) => {
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 600],
+    [1024, 768],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    // A verb: its panel is taller than the window, so it takes all the height it may.
+    await loadStudy(page, '#word=1:5:4');
+    await expect(page.locator('.verb-paradigm')).toBeVisible();
+    await splitter(page).focus();
+    await page.keyboard.press('End');
+    // At the top of the page the site header moves the panel further down.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const nav = (await page.locator('.bottom-nav').boundingBox())!;
+    const buttons = async () => (await page.locator('.detail-navigation').boundingBox())!;
+    const { x, width: wide } = await buttons();
+    expect(x + wide).toBeGreaterThan(nav.x);
+    await expect
+      .poll(async () => (await buttons()).y + (await buttons()).height, `${width}×${height}`)
+      .toBeLessThanOrEqual(nav.y);
+  }
 });

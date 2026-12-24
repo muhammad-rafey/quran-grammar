@@ -1,6 +1,10 @@
-import { useEffect } from 'react';
-import { getLegalPage, supportUrl, type LegalPageId } from '@quran-grammar/core';
+import { getLegalPage, getUiStrings, supportUrl, type LegalPageId } from '@quran-grammar/core';
+import { drawnUrdu } from '../urdu-text';
+import { useFonts } from '../use-fonts';
 import { useInterfaceLanguage } from '../use-interface-language';
+import { usePageTitle } from '../use-page-title';
+import { useTheme } from '../use-theme';
+import { LanguageButton } from './language-button';
 
 /** The page for a public address (/privacy, /support), or null for the study app itself. */
 export function legalPageAt(pathname: string): LegalPageId | null {
@@ -10,30 +14,32 @@ export function legalPageAt(pathname: string): LegalPageId | null {
 
 /** The public privacy policy and support pages linked from the App Store and Google Play. */
 export function LegalPage({ page }: { page: LegalPageId }) {
-  const { language, changeLanguage } = useInterfaceLanguage();
+  useTheme();
+  const interfaceLanguage = useInterfaceLanguage();
+  const { language } = interfaceLanguage;
+  const { urduFont } = useFonts();
   const content = getLegalPage(page, language);
-  const other = language === 'ur' ? 'en' : 'ur';
-  useEffect(() => {
-    document.title = `${content.title} · Quran Grammar`;
-  }, [content.title]);
+  const shown = (text: string) => (language === 'ur' ? drawnUrdu(text, urduFont) : text);
+  usePageTitle(content.title, language);
   return (
     <main className="legal-page ui" lang={language} dir={language === 'ur' ? 'rtl' : 'ltr'}>
       <nav>
-        <a href="/">Quran Grammar</a>
-        <button type="button" lang={other} onClick={() => changeLanguage(other)}>
-          {other === 'ur' ? 'اردو' : 'English'}
-        </button>
+        <a className="brand" href="/">
+          <img className="brand-mark" src="/brand/logo.png" width="44" height="44" alt="" />
+          <span>{getUiStrings(language).appName}</span>
+        </a>
+        <LanguageButton {...interfaceLanguage} />
       </nav>
-      <h1>{content.title}</h1>
-      {content.updated ? <p className="legal-updated">{content.updated}</p> : null}
+      <h1>{shown(content.title)}</h1>
+      {content.updated ? <p className="legal-updated">{shown(content.updated)}</p> : null}
       {content.sections.map((section) => (
         <section key={section.heading}>
-          <h2>{section.heading}</h2>
-          <p>{section.text}</p>
+          <h2>{shown(section.heading)}</h2>
+          <p>{shown(section.text)}</p>
         </section>
       ))}
       <p>
-        <a href={supportUrl}>{content.contactLabel}</a>
+        <a href={supportUrl}>{shown(content.contactLabel)}</a>
       </p>
     </main>
   );

@@ -9,7 +9,7 @@ const icons = {
     android: import('@expo/material-symbols/menu_book.xml'),
   }),
   grammar: Icon.select({
-    ios: 'square.grid.2x2',
+    ios: 'graduationcap',
     android: import('@expo/material-symbols/school.xml'),
   }),
   settings: Icon.select({
@@ -67,7 +67,8 @@ export function AppIcon({
   // hit-testing honours pointerEvents on a plain View and passes the touch to the parent.
   return (
     <View pointerEvents="none" style={{ width: size, height: size }}>
-      <Host colorScheme={scheme} style={{ width: size, height: size }}>
+      {/* Near the screen's edges iOS moved the icon out of its box to keep clear of the home bar. */}
+      <Host ignoreSafeArea="all" colorScheme={scheme} style={{ width: size, height: size }}>
         <Icon name={icons[name]} color={tint} size={size} modifiers={iosTint(tint)} />
       </Host>
     </View>

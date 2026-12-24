@@ -9,8 +9,8 @@
 // database is larger than GitHub's 100 MB file limit. The uncompressed .db is git-ignored and is
 // unpacked from the archive here, before Metro bundles it.
 // Afterwards this writes assets/db/quran-grammar.json, the small version manifest the app
-// bundles as JavaScript: it compares its content_sha256 with the installed device copy to
-// decide whether to import the database asset again.
+// bundles as JavaScript: on Android it compares its content_sha256 with the installed copy to
+// decide whether to unpack the database asset again.
 import { spawnSync } from 'node:child_process';
 import {
   existsSync,

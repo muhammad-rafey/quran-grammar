@@ -3,26 +3,27 @@ import {
   fontsForRole,
   formatCount,
   getUiStrings,
+  previewAyah,
+  quranSample,
+  textSample,
   translationText,
-  quranText,
-  spaceQuranText,
   type FontRole,
   type ReadingFont,
   type StudyData,
   type UiLanguage,
 } from '@quran-grammar/core';
-import { fontStack, lineScale } from '../use-fonts';
-
-/** Words shown in the Quran preview; longer first ayahs end with an ellipsis. */
-const previewWords = 5;
+import { drawnUrdu } from '../urdu-text';
+import { fontStack, quranLine, urduLine, type FontProblem } from '../use-fonts';
+import { RadioCard, SettingsCard } from './settings-card';
 
 interface Props {
   language: UiLanguage;
-  /** The loaded chapter; its first ayah is the preview text (absent while loading). */
+  /** The loaded chapter; one of its ayahs is the preview text (absent while loading). */
   study: StudyData | null;
-  quranFont: ReadingFont;
-  urduFont: ReadingFont;
-  /** The Urdu font previews this translation of the first ayah. */
+  chosen: Readonly<Record<FontRole, ReadingFont>>;
+  /** Of chosen fonts that have not arrived, by id. */
+  problems: Readonly<Record<string, FontProblem | null>>;
+  /** The Urdu fonts preview this translation of the ayah. */
   translationId: string;
   onChange: (role: FontRole, id: string) => void;
   saveError: boolean;
@@ -32,60 +33,60 @@ interface Props {
 const coverageNote = (font: ReadingFont, language: UiLanguage) =>
   (language === 'ur' && font.coverageNoteUrdu) || font.coverageNote;
 
+function previewStyle(font: ReadingFont): CSSProperties {
+  const style = { fontFamily: fontStack(font) };
+  if (font.role === 'urdu')
+    return { ...style, fontSize: `${17 * font.scale}px`, lineHeight: urduLine(font) };
+  // The padding has the signs that stand outside of the lines.
+  const { height, shift } = quranLine(font);
+  return {
+    ...style,
+    fontSize: `${26 * font.scale}px`,
+    lineHeight: height,
+    paddingBlock: `${Math.max(0, -shift)}em`,
+  };
+}
+
 /** Settings card with one radio group per role; each option previews its own font. */
 export function FontSettings({
   language,
   study,
-  quranFont,
-  urduFont,
+  chosen,
+  problems,
   translationId,
   onChange,
   saveError,
 }: Props) {
   const ui = getUiStrings(language);
-  const firstAyah = study?.ayahs[0];
-  const urduSample =
-    translationText(firstAyah?.translations, translationId) ||
-    (study?.words ?? [])
-      .slice(0, previewWords)
-      .map((word) => word.meaningUrdu)
-      .join('، ');
-  const ayahWords = firstAyah ? study.words.filter((word) => word.ayah === firstAyah.number) : [];
-  // Each Quran option previews the text it will show (IndoPak fonts: the IndoPak text).
-  const quranSample = (font: ReadingFont) =>
-    spaceQuranText(
-      ayahWords
-        .slice(0, previewWords)
-        .map((word) => quranText(word, font))
-        .join(' '),
-      font,
-    ) + (ayahWords.length > previewWords ? ' …' : '');
+  const preview = previewAyah(study);
   const groups: {
     role: FontRole;
     title: string;
-    selected: ReadingFont;
     sample: (font: ReadingFont) => string;
   }[] = [
-    { role: 'quran', title: ui.quranFont, selected: quranFont, sample: quranSample },
-    { role: 'urdu', title: ui.urduFont, selected: urduFont, sample: () => urduSample },
+    {
+      role: 'quran',
+      title: ui.quranFont,
+      // Each Quran option previews the text it will show (IndoPak fonts: the IndoPak text).
+      sample: (font) => quranSample(preview?.words ?? [], font),
+    },
+    {
+      role: 'urdu',
+      title: ui.urduFont,
+      // An ayah without the selected translation is previewed with its word meanings instead.
+      sample: () =>
+        textSample(
+          translationText(preview?.ayah.translations, translationId) ||
+            (preview?.words ?? []).map((word) => word.meaningUrdu).join('، '),
+        ),
+    },
   ];
-  // The preview is clamped to two lines (overflow hidden), so each line holds the font's full ink
-  // extent: marks above and below are never cut.
-  const previewStyle = (font: ReadingFont): CSSProperties => ({
-    fontFamily: fontStack(font),
-    fontSize: `${(font.role === 'quran' ? 26 : 16) * font.scale}px`,
-    lineHeight: Math.max(
-      (font.role === 'quran' ? 2.3 : 2) * Number(lineScale(font)),
-      font.metrics.inkTop + font.metrics.inkBottom + 0.15,
-    ).toFixed(2),
-  });
 
   return (
-    <div className="settings-card font-settings">
-      <h2 id="fonts-title">{ui.fonts}</h2>
-      <p>{ui.fontsHelp}</p>
-      {groups.map(({ role, title, selected, sample }) => (
-        <div className="font-group" key={role}>
+    <SettingsCard id="fonts" title={ui.fonts} language={language} saveError={saveError}>
+      <p className="settings-help">{ui.fontsHelp}</p>
+      {groups.map(({ role, title, sample }) => (
+        <div key={role}>
           <h3 id={`${role}-font-title`}>{title}</h3>
           <div
             className="font-options"
@@ -94,42 +95,42 @@ export function FontSettings({
             data-font-role={role}
           >
             {fontsForRole(role).map((font) => {
+              const checked = font.id === chosen[role].id;
+              const problem = checked && problems[font.id];
               const note = coverageNote(font, language);
               // A large font is not downloaded just to preview it (see webDownloadMB).
-              const download = font.id !== selected.id && font.webDownloadMB;
-              const preview = download ? '' : sample(font);
+              const download = !checked && font.webDownloadMB;
+              const text = download ? '' : sample(font);
               const id = `font-${font.id}`;
               return (
-                <label
-                  className={`font-option ${font.id === selected.id ? 'selected' : ''}`}
+                <RadioCard
                   key={font.id}
-                  data-font={font.id}
+                  id={id}
+                  group={`${role}-font`}
+                  value={font.id}
+                  label={language === 'ur' ? font.labelUrdu : font.label}
+                  checked={checked}
+                  describedBy={[
+                    text && `${id}-preview`,
+                    download && `${id}-download`,
+                    note && `${id}-note`,
+                    problem && `${id}-problem`,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  onChange={() => onChange(role, font.id)}
+                  onAgain={() => problem === 'failed' && onChange(role, font.id)}
                 >
-                  <span className="font-option-head">
-                    <input
-                      type="radio"
-                      name={`${role}-font`}
-                      value={font.id}
-                      checked={font.id === selected.id}
-                      aria-labelledby={`${id}-name`}
-                      aria-describedby={
-                        [preview && `${id}-preview`, note && `${id}-note`, download && `${id}-download`].filter(Boolean).join(' ') ||
-                        undefined
-                      }
-                      onChange={() => onChange(role, font.id)}
-                    />
-                    <strong id={`${id}-name`}>{language === 'ur' ? font.labelUrdu : font.label}</strong>
-                  </span>
-                  {preview && (
+                  {text && (
                     <span className="font-preview" id={`${id}-preview`}>
-                      <span className="sr-only">{ui.fontPreview}: </span>
+                      <span className="sr-only">{`${ui.fontPreview}: `}</span>
                       <span
                         className="font-preview-text"
                         lang={role === 'quran' ? 'ar' : 'ur'}
                         dir="rtl"
                         style={previewStyle(font)}
                       >
-                        {preview}
+                        {role === 'urdu' ? drawnUrdu(text, font) : text}
                       </span>
                     </span>
                   )}
@@ -143,17 +144,17 @@ export function FontSettings({
                       {note}
                     </small>
                   )}
-                </label>
+                  {problem && (
+                    <small className="font-note" id={`${id}-problem`} role="status">
+                      {problem === 'failed' ? ui.fontFailed : ui.fontLoading}
+                    </small>
+                  )}
+                </RadioCard>
               );
             })}
           </div>
         </div>
       ))}
-      {saveError && (
-        <p className="settings-error" role="alert">
-          {ui.preferenceError}
-        </p>
-      )}
-    </div>
+    </SettingsCard>
   );
 }

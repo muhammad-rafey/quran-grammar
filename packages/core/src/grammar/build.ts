@@ -7,7 +7,14 @@
  * from a word occurrence in the study data.
  */
 import { normalizeText, urduNumber, withoutPauseMarks } from '../search';
-import { toResolvedOption, type PracticeOption, type PracticeQuestion } from '../practice';
+import {
+  ayahOfWord,
+  toResolvedOption,
+  withQuestionAyah,
+  type PracticeOption,
+  type PracticeQuestion,
+} from '../practice';
+import { stableHash } from '../stable-hash';
 import type { PartOfSpeech, Rule, StudyData, Word } from '../types';
 import { joinIndoPak, toResolvedExample, toTopicDetail, toTopicSummary } from './resolve';
 import type {
@@ -82,16 +89,6 @@ const RELATED_TOPIC_GROUPS: readonly (readonly string[])[] = [
   ['purpose-lam', 'imperative-lam', 'lam-juhud', 'emphatic-lam', 'preposition'],
   ['muqattaat', 'resumption', 'elision'],
 ];
-
-/** FNV-1a 32-bit: a stable, platform-independent seed for every "random" choice. */
-export function stableHash(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash >>> 0;
-}
 
 function seededOrder<T>(items: readonly T[], seed: string, key: (item: T) => string): T[] {
   return items
@@ -681,19 +678,24 @@ export function createWordContextLookup(
 }
 
 /**
- * Display-time practice options for the bundled repository: each Arabic option that is a word
- * occurrence gets the word's IndoPak text (`toResolvedOption`, as the SQL repositories do).
+ * Display-time practice questions for the bundled repository: each Arabic option that is a word
+ * occurrence gets the word's IndoPak text, and a question about a word its ayah (`toResolvedOption`
+ * and `withQuestionAyah`, as the SQL repositories do).
  */
 export function createPracticeResolver(
   studies: readonly StudyData[],
 ): (question: PracticeQuestion) => PracticeQuestion {
   const index = indexStudies(studies);
-  return (question) => ({
-    ...question,
-    options: question.options.map((option) =>
-      toResolvedOption(option, index.words.get(option.id)?.word),
-    ),
-  });
+  return (question) =>
+    withQuestionAyah(
+      {
+        ...question,
+        options: question.options.map((option) =>
+          toResolvedOption(option, index.words.get(option.id)?.word),
+        ),
+      },
+      (question.wordId && index.ayahWords.get(ayahOfWord(question.wordId))) || [],
+    );
 }
 
 export function questionCounts(content: GrammarContent): Map<string, number> {

@@ -1,15 +1,19 @@
-import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, View, type ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { normalizeText, searchTopics, type GrammarTopicSummary } from '@quran-grammar/core';
 import { AppIcon } from '@/components/app-icon';
 import { BackBar } from '@/components/back-bar';
-import { Action, Label } from '@/components/study-ui';
+import { RevealScrollView } from '@/components/reveal-scroll-view';
+import { SearchField } from '@/components/search-field';
+import { Action, Label, PageTitle } from '@/components/study-ui';
+import { Text } from '@/components/text';
 import { usePracticeQuestions, useTopics } from '@/state/content-hooks';
 import { useInterface } from '@/state/preferences-provider';
 import { useStackBack } from '@/state/use-back';
-import { cardStyle, lineEndSlack, radius, spacing } from '@/theme/tokens';
+import { raisedEdge } from '@/theme/raised-edge';
+import { cardStyle, lineEndSlack, spacing } from '@/theme/tokens';
 import { themed, useTheme } from '@/theme/theme';
 import { useTypography } from '@/theme/typography';
 import { QuizRunner } from './quick-practice';
@@ -22,20 +26,21 @@ export type ActivePractice = { kind: 'fatihah' } | { kind: 'topic'; id: string }
  * The whole "Practice Grammar" tab body. It is rendered inside the study screen's ScrollView,
  * so the topic list is a plain paginated column rather than a nested vertical FlatList.
  * A quiz opens as its own stack screen (PracticeScreen), so its Back button, the Android back
- * button/gesture and the iOS edge swipe all return to this list.
+ * button/gesture and the iOS edge swipe all return to this list. Memoized: it stays mounted while
+ * hidden, and the study screen renders again at every ayah the reader passes.
  */
-export function PracticeGrammar() {
+export const PracticeGrammar = memo(function PracticeGrammar() {
   const router = useRouter();
   const topics = useTopics();
   const openTopic = useCallback(
-    (id: string) => router.push({ pathname: '/topic/[id]', params: { id } }),
+    (id: string) => router.navigate({ pathname: '/topic/[id]', params: { id } }),
     [router],
   );
   const practiseTopic = useCallback(
-    (topicId: string) => router.push({ pathname: '/practice/[topicId]', params: { topicId } }),
+    (topicId: string) => router.navigate({ pathname: '/practice/[topicId]', params: { topicId } }),
     [router],
   );
-  const practiseFatihah = useCallback(() => router.push('/quick-practice'), [router]);
+  const practiseFatihah = useCallback(() => router.navigate('/quick-practice'), [router]);
 
   return (
     <TopicIndex
@@ -45,7 +50,7 @@ export function PracticeGrammar() {
       onOpenTopic={openTopic}
     />
   );
-}
+});
 
 /**
  * A quiz screen (routes practice/[topicId] and quick-practice): the Back bar above the quiz. Back
@@ -70,7 +75,7 @@ export function PracticeScreen({ active }: { active: ActivePractice | null }) {
     <View style={{ flex: 1 }}>
       <BackBar onBack={goBack} title={ui.practiceGrammar} />
       {active ? (
-        <ScrollView
+        <RevealScrollView
           testID="topic-practice"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={container}
@@ -84,12 +89,14 @@ export function PracticeScreen({ active }: { active: ActivePractice | null }) {
             }
             onExit={goBack}
             exitLabel={ui.back}
-            onWord={(id) => router.push({ pathname: '/word/[id]', params: { id, preview: '1' } })}
+            onWord={(id) =>
+              router.navigate({ pathname: '/word/[id]', params: { id, preview: '1' } })
+            }
           />
-        </ScrollView>
+        </RevealScrollView>
       ) : (
         <View style={container}>
-          <Label>{ui.notFound}</Label>
+          <Label>{ui.topicNotFound}</Label>
           <Action onPress={goBack}>{ui.backToStudy}</Action>
         </View>
       )}
@@ -194,8 +201,8 @@ function TopicIndex({
   onFatihah: () => void;
   onOpenTopic: (id: string) => void;
 }) {
-  const { ui, count, labelStyle, labelText, controlRow, isUrdu } = useInterface();
-  const { colors, scheme } = useTheme();
+  const { ui, count, labelText, controlRow, isUrdu } = useInterface();
+  const { colors } = useTheme();
   const card = cardStyle(colors);
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(pageSize);
@@ -205,16 +212,12 @@ function TopicIndex({
     return normalizeText(query) ? searchTopics(list, query) : list;
   }, [topics.data, query]);
   const visible = filtered.slice(0, limit);
+  const total = topics.data?.length;
 
   return (
     <View style={{ gap: spacing.lg }} testID="practice-grammar">
       <View style={{ gap: spacing.xs }}>
-        <Text
-          accessibilityRole="header"
-          style={[labelText(24, isUrdu ? 40 : 32), { fontWeight: '700' }]}
-        >
-          {ui.practiceGrammar}
-        </Text>
+        <PageTitle>{ui.practiceGrammar}</PageTitle>
         <Label muted>{ui.practiceGrammarDescription}</Label>
       </View>
 
@@ -227,7 +230,7 @@ function TopicIndex({
           ...card,
           backgroundColor: pressed ? colors.lime : colors.wash,
           borderColor: colors.edge,
-          borderBottomWidth: pressed ? 1 : 4,
+          ...raisedEdge(pressed, 4),
         })}
       >
         <View style={{ ...controlRow, gap: spacing.sm }}>
@@ -246,36 +249,21 @@ function TopicIndex({
       <View style={{ gap: spacing.sm }}>
         <Text accessibilityRole="header" style={[labelText(18), { fontWeight: '600' }]}>
           {ui.allTopics}
-          {topics.data ? ` · ${count(topics.data.length)}` : ''}
+          {total === undefined
+            ? ''
+            : filtered.length < total
+              ? `${ui.separator}${count(filtered.length)} / ${count(total)}`
+              : `${ui.separator}${count(total)}`}
         </Text>
-        <TextInput
+        <SearchField
           testID="topic-search"
+          label={ui.searchTopics}
+          placeholder={ui.searchTopicsHint}
           value={query}
           onChangeText={(value) => {
             setQuery(value);
             setLimit(pageSize);
           }}
-          placeholder={ui.searchTopicsHint}
-          placeholderTextColor={colors.muted}
-          selectionColor={colors.primary}
-          keyboardAppearance={scheme}
-          accessibilityLabel={ui.searchTopics}
-          autoCorrect={false}
-          autoCapitalize="none"
-          clearButtonMode="while-editing"
-          returnKeyType="search"
-          style={[
-            labelStyle,
-            {
-              minHeight: 50,
-              paddingHorizontal: spacing.lg,
-              paddingVertical: spacing.sm,
-              borderRadius: radius.md,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.paper,
-            },
-          ]}
         />
       </View>
 
@@ -286,7 +274,7 @@ function TopicIndex({
           onRetry={topics.retry}
         />
       ) : filtered.length === 0 ? (
-        <Label muted>{ui.noResults}</Label>
+        <Label muted>{ui.noTopics}</Label>
       ) : (
         <View style={{ gap: spacing.md }}>
           {visible.map((topic) => (
@@ -299,7 +287,7 @@ function TopicIndex({
           ))}
           {filtered.length > visible.length ? (
             <Action quiet onPress={() => setLimit(limit + pageSize)}>
-              {`${ui.showMore} · ${count(visible.length)} / ${count(filtered.length)}`}
+              {`${ui.showMore}${ui.separator}${count(visible.length)} / ${count(filtered.length)}`}
             </Action>
           ) : null}
         </View>
@@ -322,7 +310,15 @@ function TopicRow({
   const { colors } = useTheme();
   const card = cardStyle(colors);
   const styles = practiceStyles(colors);
-  const questions = `${count(topic.questionCount)} ${ui.topicQuestions}`;
+  // The card starts a quiz, and the first of the two buttons below says so.
+  const practice = `${ui.practice}${ui.separator}${count(topic.questionCount)} ${ui.topicQuestions}`;
+  const footerButton = ({ pressed }: { pressed: boolean }): ViewStyle => ({
+    ...controlRow,
+    gap: spacing.xs,
+    minHeight: 48,
+    paddingHorizontal: spacing.sm,
+    opacity: pressed ? 0.6 : 1,
+  });
   return (
     <View
       style={{ ...card, padding: 0, gap: 0, overflow: 'hidden' }}
@@ -331,8 +327,7 @@ function TopicRow({
       <Pressable
         testID={`practice-topic-${topic.id}`}
         accessibilityRole="button"
-        accessibilityLabel={`${topic.titleUrdu}، ${topic.titleEnglish}. ${questions}`}
-        accessibilityHint={ui.practice}
+        accessibilityLabel={`${topic.titleUrdu}، ${topic.titleEnglish}. ${practice}`}
         onPress={() => onPractice(topic.id)}
         style={({ pressed }) => ({
           padding: spacing.lg,
@@ -344,43 +339,39 @@ function TopicRow({
         <Text style={[type.heading, type.urduText(20, 34), { color: colors.primary }]}>
           {topic.titleUrdu}
         </Text>
-        <Text style={styles.english}>
-          {topic.titleEnglish}
-        </Text>
-        <Text numberOfLines={3} style={type.small}>
-          {topic.summaryUrdu}
-        </Text>
+        <Text style={[styles.english, isUrdu && styles.englishInUrdu]}>{topic.titleEnglish}</Text>
+        <Text style={type.small}>{topic.summaryUrdu}</Text>
       </Pressable>
       <View
         style={{
           ...controlRow,
+          flexWrap: 'wrap',
           justifyContent: 'space-between',
           borderTopWidth: 1,
           borderColor: colors.border,
           paddingHorizontal: spacing.sm,
         }}
       >
-        <View
-          style={{ ...controlRow, gap: spacing.xs, minHeight: 48, paddingHorizontal: spacing.sm }}
+        {/* Screen readers have this button already: the card above, with the topic's name. */}
+        <Pressable
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          onPress={() => onPractice(topic.id)}
+          style={footerButton}
         >
           <AppIcon name="spark" color={colors.gold} size={18} />
-          <Label muted>
-            {questions}
+          <Text style={[labelText(15), { color: colors.primary }]}>
+            {practice}
             {lineEndSlack}
-          </Label>
-        </View>
+          </Text>
+        </Pressable>
         <Pressable
           testID={`open-topic-${topic.id}`}
           accessibilityRole="button"
           accessibilityLabel={`${ui.openTopic}: ${topic.titleUrdu}`}
           onPress={() => onOpenTopic(topic.id)}
-          style={({ pressed }) => ({
-            ...controlRow,
-            gap: spacing.xs,
-            minHeight: 48,
-            paddingHorizontal: spacing.sm,
-            opacity: pressed ? 0.6 : 1,
-          })}
+          style={footerButton}
         >
           <Text style={[labelText(15), { color: colors.primary }]}>{ui.openTopic}
             {lineEndSlack}
@@ -402,5 +393,6 @@ const practiceStyles = themed(
         textAlign: 'left',
         writingDirection: 'ltr',
       },
+      englishInUrdu: { textAlign: 'right' },
     }) as const,
 );

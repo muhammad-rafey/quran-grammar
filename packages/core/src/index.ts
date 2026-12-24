@@ -32,7 +32,8 @@ export type { SearchableTopic } from './topic-search';
 export { searchTopics } from './topic-search';
 export { isStudyData } from './validate';
 export type { UiLanguage, UiStrings } from './interface';
-export { getUiStrings, formatCount, isUiLanguage } from './interface';
+export { getUiStrings, formatCount, formatPercent, isUiLanguage } from './interface';
+export { previewAyah, quranSample, textSample } from './preview';
 export type { ThemePreference, ColorScheme } from './theme';
 export {
   themePreferences,
@@ -65,8 +66,16 @@ export type {
   PracticeQuestion,
   PracticeAnswers,
   PracticeProgress,
+  QuestionAyah,
 } from './practice';
-export { gradePracticeAnswer, getPracticeProgress, toResolvedOption } from './practice';
+export {
+  ayahOfWord,
+  gradePracticeAnswer,
+  getPracticeProgress,
+  shownOptions,
+  toResolvedOption,
+  withQuestionAyah,
+} from './practice';
 export type {
   AuthoredQuestionSource,
   TopicExampleSource,
@@ -101,15 +110,38 @@ export {
   defaultFontIds,
   fontsForRole,
   resolveFont,
+  avoidMissing,
+  drawnSigns,
+  spellKia,
+  splitAtMissing,
   quranText,
+  headword,
+  isUrduRemark,
   quranWordGap,
+  quranWordEndRoom,
   quranWordGapExtra,
   quranAyahEndGap,
   quranAyahEndGapExtra,
   spaceQuranText,
+  quranForm,
   practiceOptionText,
   exampleQuranText,
   splitAyahAtWord,
 } from './fonts';
 export type { LegalPage, LegalPageId, LegalSection } from './legal';
 export { getLegalPage, supportUrl } from './legal';
+export type {
+  ErrorKind,
+  ErrorPlatform,
+  ErrorReport,
+  ErrorReportDetails,
+  ErrorReporter,
+  ErrorReporterOptions,
+} from './error-report';
+export {
+  cleanErrorText,
+  createErrorReporter,
+  describeError,
+  errorReportLimits,
+  isErrorReport,
+} from './error-report';

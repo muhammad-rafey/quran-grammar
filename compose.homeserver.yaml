@@ -2,6 +2,7 @@
 # The API reads study content from the home-server Supabase Postgres (schema quran_grammar)
 # through the read-only role described in apps/api/README.md. Put DATABASE_URL in an untracked
 # .env next to this file; without it (or if Postgres is unreachable) the bundled content is served.
+# ERROR_LOG_DATABASE_URL in the same file switches on the error log (README.md there, "Error log").
 services:
   app:
     container_name: quran-grammar
